@@ -42,6 +42,8 @@ interface ShellProps {
   children: ReactNode;
 }
 
+const COLLAPSE_KEY = "cd_nav_collapsed";
+
 /**
  * Estructura común de las consolas (BeeHives y cada empresa): navegación lateral
  * fija en escritorio, deslizable en móvil, y barra superior con el menú de usuario.
@@ -61,6 +63,24 @@ export function ConsoleShell({
   children,
 }: ShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Escritorio: la barra lateral se puede contraer a solo íconos. Se recuerda en este navegador (si no se puede
+  // guardar, por ejemplo en modo privado, simplemente parte expandida).
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleCollapsed = () =>
+    setCollapsed((v) => {
+      try {
+        localStorage.setItem(COLLAPSE_KEY, v ? "0" : "1");
+      } catch {
+        // Sin almacenamiento: el cambio dura solo esta visita.
+      }
+      return !v;
+    });
 
   // Menú móvil: se cierra con Escape y bloquea el scroll de fondo mientras está abierto.
   useEffect(() => {
@@ -74,8 +94,9 @@ export function ConsoleShell({
     };
   }, [menuOpen]);
 
-  const sidebar = (onNavigate?: () => void) => (
+  const sidebar = (onNavigate?: () => void, compact = false) => (
     <Sidebar
+      collapsed={compact}
       nav={nav}
       caption={caption}
       user={user}
@@ -90,7 +111,11 @@ export function ConsoleShell({
   return (
     <div className="min-h-screen bg-canvas" style={style}>
       {/* Navegación lateral fija (escritorio) */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">{sidebar()}</aside>
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-200 ease-out lg:block ${collapsed ? "w-[4.5rem]" : "w-64"}`}
+      >
+        {sidebar(undefined, collapsed)}
+      </aside>
 
       {/* Navegación deslizable (móvil y tablet) */}
       <div className={`fixed inset-0 z-50 lg:hidden ${menuOpen ? "" : "pointer-events-none"}`} aria-hidden={!menuOpen}>
@@ -119,7 +144,7 @@ export function ConsoleShell({
         </div>
       </div>
 
-      <div className="lg:pl-64">
+      <div className={`transition-[padding] duration-200 ease-out ${collapsed ? "lg:pl-[4.5rem]" : "lg:pl-64"}`}>
         {/* Barra superior */}
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-white/85 px-4 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 lg:hidden">
@@ -137,14 +162,22 @@ export function ConsoleShell({
             )}
             <span className="truncate text-[15px] font-semibold text-gray-900">{caption}</span>
           </div>
+          <button
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Expandir menú" : "Contraer menú"}
+            title={collapsed ? "Expandir menú" : "Contraer menú"}
+            aria-expanded={!collapsed}
+            className="-ml-2 hidden shrink-0 rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 lg:block"
+          >
+            <Icon name="menu" className="size-5" />
+          </button>
           {import.meta.env.DEV ? (
             <span className="hidden items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-600/15 ring-inset lg:inline-flex">
               <span className="size-1.5 rounded-full bg-amber-500" />
               Entorno de desarrollo
             </span>
-          ) : (
-            <span className="hidden lg:block" />
-          )}
+          ) : null}
+          <span className="hidden flex-1 lg:block" />
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {headerActions}
             <UserMenu user={user} roleLabel={roleLabel} accountPath={accountPath} onLogout={onLogout} roleSwitch={roleSwitch} />
@@ -160,6 +193,7 @@ export function ConsoleShell({
 }
 
 function Sidebar({
+  collapsed = false,
   nav,
   caption,
   user,
@@ -170,19 +204,35 @@ function Sidebar({
   poweredBy,
 }: Omit<ShellProps, "roleLabel" | "children" | "roleSwitch" | "style"> & {
   onNavigate?: () => void;
+  /** Contraída (escritorio): solo íconos, con el nombre como tooltip. */
+  collapsed?: boolean;
 }) {
   return (
     <div className="flex h-full flex-col bg-nav">
       {/* En el menú móvil se deja espacio a la derecha para el botón de cerrar. */}
-      <div className="border-b border-nav-line px-6 pt-7 pb-6 max-lg:pr-14">
-        {/* Logo de la empresa si lo configuró; si no, el de BeeHives. */}
-        <Brand stacked caption={caption} logoUrl={orgLogoUrl} />
-      </div>
+      {collapsed ? (
+        <div className="flex h-16 shrink-0 items-center justify-center border-b border-nav-line">
+          {orgLogoUrl ? (
+            <img src={orgLogoUrl} alt={caption} className="size-9 rounded-md bg-white object-contain p-0.5" />
+          ) : (
+            <BrandMark className="size-8" />
+          )}
+        </div>
+      ) : (
+        <div className="border-b border-nav-line px-6 pt-7 pb-6 max-lg:pr-14">
+          {/* Logo de la empresa si lo configuró; si no, el de BeeHives. */}
+          <Brand stacked caption={caption} logoUrl={orgLogoUrl} />
+        </div>
+      )}
 
-      <nav className="scrollbar-nav flex-1 space-y-6 overflow-y-auto px-3 py-5">
-        {nav.map((section) => (
+      <nav className={`scrollbar-nav flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 ${collapsed ? "space-y-3" : "space-y-6"}`}>
+        {nav.map((section, index) => (
           <div key={section.title}>
-            <p className="px-3 pb-2 text-[11px] font-semibold tracking-[0.08em] text-white/35 uppercase">{section.title}</p>
+            {collapsed ? (
+              index > 0 && <div className="mx-2 mb-3 border-t border-nav-line" aria-hidden />
+            ) : (
+              <p className="px-3 pb-2 text-[11px] font-semibold tracking-[0.08em] text-white/35 uppercase">{section.title}</p>
+            )}
             <div className="space-y-1">
               {section.items.map((item) => (
                 <NavLink
@@ -190,8 +240,10 @@ function Sidebar({
                   to={item.to}
                   end={item.end}
                   onClick={onNavigate}
+                  title={collapsed ? item.label : undefined}
+                  aria-label={collapsed ? item.label : undefined}
                   className={({ isActive }) =>
-                    `relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold tracking-tight text-white transition ${
+                    `relative flex items-center gap-3 rounded-lg py-2.5 ${collapsed ? "justify-center px-0" : "px-3"} text-sm font-semibold tracking-tight text-white transition ${
                       isActive ? "bg-white/[0.12]" : "hover:bg-nav-hover"
                     }`
                   }
@@ -200,7 +252,7 @@ function Sidebar({
                     <>
                       {isActive && <span className="absolute inset-y-2 -left-3 w-1 rounded-r-full bg-nav-accent" />}
                       <MenuIcon name={item.icon} className={`size-5 shrink-0 ${isActive ? "text-nav-accent" : ""}`} />
-                      {item.label}
+                      {!collapsed && <span className="truncate">{item.label}</span>}
                     </>
                   )}
                 </NavLink>
@@ -210,7 +262,22 @@ function Sidebar({
         ))}
       </nav>
 
-      {poweredBy ? (
+      {collapsed ? (
+        <div className="flex justify-center border-t border-nav-line p-3">
+          {poweredBy ? (
+            <BrandMark className="size-6 opacity-80" />
+          ) : (
+            <button
+              onClick={onLogout}
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
+              className="rounded-md p-2 text-white/50 transition hover:bg-white/10 hover:text-white"
+            >
+              <Icon name="logout" />
+            </button>
+          )}
+        </div>
+      ) : poweredBy ? (
         <div className="flex items-center gap-2.5 border-t border-nav-line px-6 py-4">
           <span className="text-xs font-semibold tracking-tight text-white">Powered by</span>
           <BrandLogo tone="dark" className="h-[18px]" />
