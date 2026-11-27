@@ -1,0 +1,23 @@
+# HTTPS del servidor de origen cuando el canal va detrás de Amazon CloudFront (docker-compose.cloudfront.yml).
+# Sin directiva «log»: no se registran accesos (anonimato del denunciante).
+#
+# Variables del .env:
+#   DOMAIN         → nombre del origen (p. ej., origin.demo.2sier.com), con registro A hacia la Elastic IP del EC2.
+#   ORIGIN_SECRET  → valor aleatorio que CloudFront envía en la cabecera X-Origin-Verify.
+{
+	servers {
+		# El Security Group solo deja entrar al 443 desde CloudFront: se confía en la IP del visitante que informa.
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 12MB
+	}
+	# Quien intente entrar directo al servidor, sin pasar por CloudFront (y su WAF), recibe 403.
+	@sin_cloudfront not header X-Origin-Verify {$ORIGIN_SECRET}
+	respond @sin_cloudfront 403
+	reverse_proxy frontend:8080
+}

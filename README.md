@@ -41,6 +41,9 @@ compilada, las cabeceras de seguridad y el proxy de `/api`). Ver la lista de con
 **Servidor de demos (EC2 con Docker y HTTPS):** paso a paso en [docs/despliegue-demo-ec2.md](docs/despliegue-demo-ec2.md)
 (`docker-compose.prod.yml` + `docker-compose.demo.yml` + `Caddyfile`).
 
+**Producción en AWS (clientes reales):** EC2 + RDS + S3 en [docs/despliegue-aws-ec2.md](docs/despliegue-aws-ec2.md),
+y con CloudFront delante (menor latencia desde Chile y WAF) en [docs/despliegue-aws-cloudfront.md](docs/despliegue-aws-cloudfront.md).
+
 El primer global_admin se crea solo al arrancar si no existe ninguno
 (`GLOBAL_ADMIN_EMAIL` / `GLOBAL_ADMIN_PASSWORD` del `.env`).
 
@@ -479,8 +482,23 @@ Una denuncia anónima no deja rastro de quién la hizo:
 cualquier proxy (Nginx). Esos servicios guardan la IP por defecto y quedan fuera de la aplicación.
 
 Lo que depende del denunciante (el portal se lo explica): no usar el computador ni el Wi-Fi de la empresa y no
-incluir en el relato datos que lo identifiquen. Cuando se agreguen evidencias, se deberán quitar sus metadatos
-(ubicación GPS de las fotos, autor de los documentos) antes de guardarlas.
+incluir en el relato datos que lo identifiquen.
+
+**Evidencias de denuncias anónimas sin metadatos** (`services/file-sanitizer.ts`): antes de guardarlas se eliminan
+los datos ocultos que podrían identificar al denunciante. Las denuncias identificadas conservan el original, porque
+esos datos (por ejemplo, la fecha de una foto) pueden servir de prueba.
+
+| Formato | Qué se hace |
+|---|---|
+| JPG, PNG, WebP | Se vuelven a codificar sin EXIF (GPS, fecha, modelo del teléfono), XMP ni IPTC; se aplica antes la orientación |
+| HEIC/HEIF (iPhone) | Se convierten a JPG y se limpian igual |
+| MP4, MOV, M4A, MP3, OGG | ffmpeg copia imagen y sonido sin recodificar y descarta metadatos, capítulos y pistas de datos (ubicación) |
+| PDF | Se quitan el diccionario de información (autor, programa, fechas), el XMP y los datos privados; se reescribe completo |
+| DOCX, XLSX, PPTX | Se vacían las propiedades del documento, se borran autores de comentarios y control de cambios, la miniatura y el EXIF de las fotos internas |
+
+Si un archivo no se puede limpiar (dañado o protegido con contraseña), se rechaza: nunca se guarda el original de una
+denuncia anónima. No se puede quitar lo que se ve en el contenido (una cara, una firma, un nombre escrito), y el
+nombre del archivo se mantiene; el portal se lo advierte al denunciante. Requiere `ffmpeg` en la imagen del backend.
 
 ## Pasar a RDS
 

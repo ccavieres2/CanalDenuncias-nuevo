@@ -1,0 +1,13 @@
+# Producción en AWS: base de datos en Amazon RDS y archivos en Amazon S3 (ver docs/despliegue-aws-ec2.md).
+#   docker compose -f docker-compose.prod.yml -f docker-compose.aws.yml up -d --build
+#
+# Apaga el PostgreSQL local (solo corre con el perfil «db-local») y monta el certificado de Amazon RDS para que el
+# backend verifique la conexión cifrada (DB_SSL=true y DB_SSL_CA_FILE=/app/certs/rds-bundle.pem en el .env).
+services:
+  db:
+    profiles: ["db-local"]
+
+  backend:
+    depends_on: !reset []
+    volumes:
+      - ./certs:/app/certs:ro

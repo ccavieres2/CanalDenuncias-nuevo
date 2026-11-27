@@ -1,0 +1,11 @@
+# Producción detrás de Amazon CloudFront (ver docs/despliegue-aws-cloudfront.md). Se suma a los otros dos archivos:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.aws.yml -f docker-compose.cloudfront.yml up -d --build
+#
+# Caddy usa Caddyfile.cloudfront: solo atiende peticiones que traen la cabecera secreta de CloudFront y toma la IP
+# del visitante que CloudFront informa (los límites de intentos y la auditoría siguen funcionando por persona).
+services:
+  caddy:
+    environment:
+      ORIGIN_SECRET: ${ORIGIN_SECRET:?Falta ORIGIN_SECRET en el .env}
+    volumes:
+      - ./Caddyfile.cloudfront:/etc/caddy/Caddyfile:ro
