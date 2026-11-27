@@ -99,7 +99,7 @@ export function ReporterFiles({
                 Hasta {formatBytes(limits.maxBytes)} por archivo y {limits.maxFiles} archivos en total. Formatos:{" "}
                 {limits.extensions.join(", ")}.
                 {view.isAnonymous &&
-                  " Sigues siendo anónimo, pero revisa que los archivos no te identifiquen: las fotos pueden incluir la ubicación y la fecha, y los documentos, el nombre de su autor."}
+                  " Para proteger tu anonimato, quitamos de cada archivo los datos ocultos (ubicación, fecha, equipo y autor). Igual revisa que el contenido no te identifique: tu cara o tu voz, tu firma o tu nombre escrito."}
               </p>
             </div>
           ) : (

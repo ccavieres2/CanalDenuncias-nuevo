@@ -197,8 +197,9 @@ producción no. `X-Powered-By` y la versión de nginx no se exponen.
   (`caseFileKey` + `assertSafeKey`). Límite de 30 subidas por hora por conexión (huella en memoria, sin guardar la IP).
   La descarga exige ver la denuncia con el rol activo y un rol con acceso al contenido (el auditor no descarga), se
   entrega como `attachment` con `nosniff` y `no-store`, y queda auditada. Se guarda la huella SHA-256 de cada archivo.
-  Pendiente: análisis antivirus y eliminación de metadatos (EXIF) de las fotos; el portal advierte al denunciante
-  anónimo que revise que sus archivos no lo identifiquen.
+  En denuncias anónimas se eliminan los metadatos antes de guardar (`file-sanitizer.ts`: EXIF/GPS de fotos, HEIC
+  convertido a JPG, metadatos y pistas de datos de audio/video con ffmpeg, información y XMP de PDF, propiedades y
+  autores de documentos Office); si no se puede limpiar, el archivo se rechaza. Pendiente: análisis antivirus.
 - **Errores:** no se devuelven trazas ni detalles internos al usuario.
 
 ---
@@ -303,7 +304,7 @@ Pruebas automatizadas (API y navegador real) ejecutadas sobre empresas temporale
 
 **A futuro**
 4. **Límite de intentos compartido** (por ejemplo, Redis): hoy vive en la memoria de cada instancia del backend.
-5. **Evidencias adjuntas** (implementadas; ver sección 7): falta eliminar metadatos (EXIF/GPS) de las fotos y
+5. **Evidencias adjuntas** (implementadas, con metadatos eliminados en denuncias anónimas; ver sección 7): falta
    analizarlas con antivirus (por ejemplo, ClamAV o Amazon GuardDuty Malware Protection for S3).
 6. **Pruebas automáticas en el repositorio** y escaneo de dependencias (`npm audit`, Dependabot) en CI.
 7. **Revocación de sesiones por lista** (cerrar sesión en todos los dispositivos sin cambiar la contraseña).

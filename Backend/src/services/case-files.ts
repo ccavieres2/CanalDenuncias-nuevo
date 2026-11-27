@@ -3,6 +3,7 @@ import type pg from "pg";
 import { HttpError } from "../errors.js";
 import { storage } from "../storage/index.js";
 import { caseFileKey } from "../storage/keys.js";
+import { stripMetadata } from "./file-sanitizer.js";
 import { requireFeature } from "./plans.js";
 import type { LegalFramework } from "./channel.js";
 import { type Tenant, tenantPool } from "./tenants.js";
@@ -56,7 +57,7 @@ const FILE_TYPES: Record<string, { mime: string; matches: (b: Buffer) => boolean
 
 export const ALLOWED_EXTENSIONS = Object.keys(FILE_TYPES);
 
-function detectType(fileName: string, body: Buffer): string {
+function detectType(fileName: string, body: Buffer): { ext: string; mime: string } {
   const ext = fileName.toLowerCase().split(".").pop() ?? "";
   const type = FILE_TYPES[ext];
   if (!type || !fileName.includes(".")) {
@@ -65,7 +66,7 @@ function detectType(fileName: string, body: Buffer): string {
   if (body.length < 12 || !type.matches(body)) {
     throw new HttpError(415, `El archivo no es un .${ext} válido o está dañado.`);
   }
-  return type.mime;
+  return { ext, mime: type.mime };
 }
 
 /** Nombre para mostrar: sin rutas ni caracteres de control, con un largo razonable. */
@@ -96,13 +97,30 @@ export async function listCaseFiles(db: pg.Pool | pg.PoolClient, caseId: string)
 /**
  * Guarda un archivo del denunciante. La denuncia se bloquea (FOR UPDATE) para que dos subidas simultáneas no
  * superen los límites. Si el registro falla, el archivo ya subido se borra para no dejar huérfanos.
+ *
+ * En denuncias anónimas se guardan sin metadatos (ubicación, fecha, equipo, autor): ver file-sanitizer.ts. En las
+ * identificadas se conserva el original, porque esos datos (por ejemplo, la fecha de una foto) pueden servir de prueba.
  */
-export async function addReporterFile(tenant: Tenant, caseId: string, rawName: string, body: Buffer): Promise<void> {
-  if (!body.length) throw new HttpError(400, "El archivo está vacío.");
-  if (body.length > FILE_LIMITS.maxBytes) throw new HttpError(413, "El archivo supera el máximo de 10 MB.");
+export async function addReporterFile(tenant: Tenant, caseId: string, rawName: string, original: Buffer): Promise<void> {
+  if (!original.length) throw new HttpError(400, "El archivo está vacío.");
+  if (original.length > FILE_LIMITS.maxBytes) throw new HttpError(413, "El archivo supera el máximo de 10 MB.");
   await requireFeature(tenant, "evidence");
-  const fileName = cleanDisplayName(rawName);
-  const mime = detectType(fileName, body);
+  let fileName = cleanDisplayName(rawName);
+  const detected = detectType(fileName, original);
+  let { mime } = detected;
+  let body = original;
+
+  const anonymous = (
+    await tenantPool(tenant).query<{ is_anonymous: boolean }>("SELECT is_anonymous FROM cases WHERE id = $1", [caseId])
+  ).rows[0]?.is_anonymous;
+  if (anonymous === undefined) throw new HttpError(401, "Tu sesión expiró. Vuelve a ingresar.");
+  if (anonymous) {
+    const clean = await stripMetadata(detected.ext, mime, original);
+    body = clean.body;
+    mime = clean.mime;
+    // Una foto HEIC queda como JPG: el nombre lo refleja.
+    if (clean.ext !== detected.ext) fileName = `${fileName.slice(0, -detected.ext.length)}${clean.ext}`;
+  }
 
   const db = await tenantPool(tenant).connect();
   let key: string | null = null;

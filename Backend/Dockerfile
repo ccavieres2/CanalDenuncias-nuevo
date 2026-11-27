@@ -1,5 +1,7 @@
 FROM node:24-alpine AS base
 WORKDIR /app
+# ffmpeg: quita los metadatos (ubicación, equipo) de audios y videos de denuncias anónimas.
+RUN apk add --no-cache ffmpeg
 COPY package.json package-lock.json ./
 
 # --- Desarrollo: el código se monta como volumen y se recarga solo ---
@@ -17,6 +19,7 @@ RUN npm run build
 
 FROM node:24-alpine AS prod
 WORKDIR /app
+RUN apk add --no-cache ffmpeg
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
