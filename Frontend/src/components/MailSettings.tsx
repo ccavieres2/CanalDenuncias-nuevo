@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { ApiError, api } from "../lib/api";
 import { formatDate } from "../lib/ui-helpers";
 import { ConfirmModal } from "./dialogs";
@@ -709,6 +710,35 @@ function StatusBox({
           Si tu SMTP falla, los correos se envían igual con el de la plataforma.
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Aviso en la portada cuando no hay ningún SMTP con el que enviar: sin él no salen los avisos de denuncias nuevas,
+ * asignaciones, plazos ni contraseñas, y nadie lo notaría (el envío falla en silencio en el servidor).
+ */
+export function MailMissingAlert({ endpoint, token, settingsPath }: { endpoint: string; token: string; settingsPath?: string }) {
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    api<MailState>(endpoint, { token })
+      .then((s) => setMissing(!s.mail && !s.fallback))
+      .catch(() => setMissing(false));
+  }, [endpoint, token]);
+  if (!missing) return null;
+  return (
+    <div className="mb-6">
+      <Alert>
+        <strong>No hay correo saliente configurado.</strong> No se están enviando los avisos de denuncias nuevas,
+        asignaciones y plazos, ni las contraseñas de las cuentas nuevas.{" "}
+        {settingsPath ? (
+          <Link to={settingsPath} className="font-semibold underline">
+            Configurar el correo
+          </Link>
+        ) : (
+          "Avisa a BeeHives para que configure el correo de la plataforma."
+        )}
+      </Alert>
     </div>
   );
 }

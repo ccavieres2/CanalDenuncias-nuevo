@@ -253,11 +253,22 @@ Menú de cada rol (las rutas de otro rol redirigen al inicio):
   con los pasos y datos del formulario. La DT no recibe estos trámites por correo: se suben en el SUAC
   (tramitesjuridico.dt.gob.cl, Clave Única del representante laboral electrónico) y luego se registra el paso. La
   descarga queda en la auditoría.
-- **Avisos por correo** (`services/notifications.ts`): denuncia nueva → gestores de esa categoría (asunto «URGENTE» si
-  pide protección urgente; Ley Karin recuerda los 3 días hábiles); asignación → investigador; mensaje del denunciante →
-  investigador o gestores; conclusión o desestimación propuesta → comité. Solo código y enlace, nunca relato ni nombres;
-  las denuncias de ejemplo no avisan. Al crear o restablecer una cuenta se envían usuario, contraseña temporal y enlace
-  (además de mostrarse en pantalla). Los plazos vencidos o por vencer van en el resumen diario (desde las 8:00).
+- **Avisos por correo** (`services/notifications.ts`, `notifyCase` en `cases.ts`), a quien le toca actuar y nunca a
+  quien hizo la acción:
+  - Denuncia nueva → gestores de esa categoría (asunto «URGENTE» si pide protección urgente; Ley Karin recuerda los
+    3 días hábiles). **Si ningún gestor puede recibirla** (categoría o área sin gestor, o todos excluidos sin
+    suplente), se avisa a los administradores del canal para que asignen a alguien.
+  - Reclasificación → gestores de la nueva categoría. Asignación → investigador. Investigador excluido por conflicto
+    → gestores (hay que reasignar). Tarea nueva → el investigador o los gestores, según a quién se asigne.
+  - Mensaje del denunciante → investigador (si investiga) o gestores. Conclusión o desestimación propuesta → comité.
+    Cierre rechazado → investigador (o gestores si era una desestimación). Cierre aprobado → gestores e investigador;
+    en Ley Karin, recordatorio de enviar el informe a la DT en 2 días hábiles.
+  - **Denunciante identificado con correo** (solo si tiene clave de seguimiento): confirmación de recepción, respuesta
+    nueva del equipo y cierre. Nunca lleva el contenido ni la clave; solo invita a entrar al portal.
+  - Solo código y enlace, nunca relato ni nombres; las denuncias de ejemplo no avisan. Al crear o restablecer una
+    cuenta se envían usuario, contraseña temporal y enlace (además de mostrarse en pantalla).
+  - Si no hay ningún SMTP (ni de la empresa, ni de la plataforma, ni del `.env`), no sale ningún correo: la portada de
+    la consola y la del administrador del canal lo advierten en rojo.
 - **Chat en vivo**: con la ficha abierta, la conversación se actualiza sola cada 5 segundos (`GET /cases/:id/messages`,
   sin auditar cada consulta: la apertura de la ficha ya quedó registrada). En el portal, el seguimiento abierto
   consulta `POST /public/track/messages/poll` (límite propio, no renueva la sesión de 30 minutos). Ninguno consulta
@@ -367,8 +378,9 @@ esa denuncia y esa empresa.
 - **Campana** en la barra superior del gestor y del investigador: plazos **vencidos** y **por vencer** (5 días o
   menos) de las denuncias a su cargo, cada uno con enlace a su denuncia. Se actualiza al navegar y cada 5 minutos
   (`GET /api/t/:slug/cases/alerts`).
-- **Resumen diario por correo** a cada responsable mientras tenga plazos vencidos o por vencer: como máximo uno al
-  día, desde las 8:00 de Chile (el backend revisa cada hora; `deadline_reminders` evita duplicados entre ejecuciones e
+- **Resumen diario por correo** a cada responsable mientras tenga plazos vencidos o por vencer (asunto «URGENTE» si un
+  plazo legal está vencido o vence hoy o mañana), y a cada resolutor con las denuncias que llevan más de un día esperando
+  su decisión: como máximo uno al día, desde las 8:00 de Chile; si no hay SMTP, el día no se da por enviado (el backend revisa cada hora; `deadline_reminders` evita duplicados entre ejecuciones e
   instancias). Solo lleva el código de la denuncia, el hito y la fecha, nunca el relato ni nombres.
 - **Responsable** según el procedimiento y el flujo de la empresa: los hitos legales y los pasos del gestor van a los
   gestores que ven esa categoría (por área y categorías: Ley Karin → gestores de Recursos Humanos); los pasos del

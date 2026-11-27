@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { MailMissingAlert } from "../../components/MailSettings";
 import { Alert, Badge, Button, Icon, PageHeader, Panel, StatCard } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
 import { useChannel } from "../../lib/channel-context";
+import { planHas } from "../../lib/plans";
 import { CASE_VIEW, type CaseRole, type CaseSummary, DUE_STYLES, ROLE_CAPABILITIES, STATUS, dueState } from "../../lib/cases";
 import type { ChannelOverview } from "../../lib/channel-types";
 import { ROLES, ROLE_ORDER } from "../../lib/roles";
@@ -20,7 +22,7 @@ export function ChannelHomePage() {
 }
 
 function AdminHome() {
-  const { user, tenant, token, apiBase, basePath, logout } = useChannel();
+  const { user, tenant, plan, token, apiBase, basePath, logout } = useChannel();
   const [data, setData] = useState<(ChannelOverview & { demoCases: number }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -64,6 +66,12 @@ function AdminHome() {
             Agregar usuario
           </Link>
         }
+      />
+
+      <MailMissingAlert
+        endpoint={`${apiBase}/console/mail`}
+        token={token}
+        settingsPath={planHas(plan, "custom_smtp") ? `${basePath}/mail` : undefined}
       />
 
       {error && (

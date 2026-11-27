@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { AuditRow } from "../components/AuditRow";
+import { MailMissingAlert } from "../components/MailSettings";
 import { Alert, Icon, PageHeader, Panel, StatCard, StatusIndicator } from "../components/ui";
 import { useAdmin } from "../lib/admin-context";
 import { ApiError, api } from "../lib/api";
@@ -41,6 +42,8 @@ export function OverviewPage() {
           </Link>
         }
       />
+
+      <MailMissingAlert endpoint="/admin/mail" token={token} settingsPath="/admin/mail" />
 
       {error && (
         <div className="mb-6">

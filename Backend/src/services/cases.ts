@@ -15,7 +15,7 @@ import {
 } from "./channel.js";
 import { addBusinessDays, addCalendarDays } from "./calendar.js";
 import { ALLOWED_EXTENSIONS, FILE_LIMITS, canUploadIn, listCaseFiles, readCaseFile, removeFilesOfCases } from "./case-files.js";
-import { type FlowTemplateRow, listTemplates, rulesOf, stampFlow } from "./flows.js";
+import { type FlowTemplateRow, type StepOwner, listTemplates, rulesOf, stampFlow } from "./flows.js";
 import {
   type CaseFlow,
   type CaseTask,
@@ -35,7 +35,7 @@ import {
 import { hasFeature, hasFramework, planOf, requireFeature, requireFramework } from "./plans.js";
 import { type ConflictCheck, detectConflicts } from "./conflicts.js";
 import { layout, sendMail } from "./mail.js";
-import { notify, notifyLater } from "./notifications.js";
+import { notify, notifyLater, notifyReporter } from "./notifications.js";
 import { normalizeRut } from "./rut.js";
 import { decryptSecret, encryptSecret, sha256 } from "./secrets.js";
 import { type Tenant, tenantPool } from "./tenants.js";
@@ -305,37 +305,88 @@ export async function ensureCoverage(tenant: Tenant, c: Pick<CaseRow, "id" | "co
 
 /* ------------------------------------------------------------------ Avisos por correo */
 
-type CaseNotice = "new" | "assigned" | "reporter_message" | "resolution";
+type CaseNotice =
+  | "new"
+  | "assigned"
+  | "reporter_message"
+  | "resolution"
+  | "rejected"
+  | "approved"
+  | "reclassified"
+  | "investigator_removed"
+  | "task_investigator"
+  | "task_manager"
+  | "staff_reply"
+  | "received";
 
 /**
  * Avisa por correo a quien le toca actuar. Solo el código y el enlace (sin relato ni nombres). Las denuncias de
- * ejemplo no generan avisos. Quien está involucrado en la denuncia nunca recibe el aviso.
+ * ejemplo no generan avisos. Quien está involucrado en la denuncia nunca recibe el aviso, ni quien hizo la acción.
+ *
+ * Si una denuncia no tiene ningún gestor que la reciba (categoría o área sin gestor), se avisa a los administradores
+ * del canal para que asignen a alguien: si no, nadie se enteraría y los plazos legales seguirían corriendo.
  */
-async function notifyCase(tenant: Tenant, caseId: string, kind: CaseNotice): Promise<void> {
+async function notifyCase(tenant: Tenant, caseId: string, kind: CaseNotice, actorId?: string): Promise<void> {
   const c = (await tenantPool(tenant).query<CaseRow>("SELECT * FROM cases WHERE id = $1", [caseId])).rows[0];
   if (!c || c.is_demo) return;
   const [users, categories, settings] = await Promise.all([listUsers(tenant), listCategories(tenant), getSettings(tenant)]);
   const category = categories.find((x) => x.id === c.category_id);
   const karin = category?.legal_framework === "ley_karin";
   const path = `/${tenant.slug}/cases/${c.id}`;
+  const ofCategory = category ? ` (${category.name})` : "";
+  const notActor = (u: ChannelUser) => u.id !== actorId;
   const managers = () => {
     const available = availableManagers(c, users, categories);
-    if (available.length) return available;
+    if (available.length) return available.filter(notActor);
     // Plan ante conflicto de interés: si todos están excluidos, el suplente.
     const substitute = users.find((u) => u.id === settings.caseRules.conflictPlan.substituteUserId);
-    return substitute && substitute.is_active && !c.involved_user_ids.includes(substitute.id) ? [substitute] : [];
+    return substitute && substitute.is_active && !c.involved_user_ids.includes(substitute.id) && notActor(substitute)
+      ? [substitute]
+      : [];
   };
-  const investigator = users.find((u) => u.id === c.investigator_id && u.is_active && !c.involved_user_ids.includes(u.id));
+  const investigator = users.find(
+    (u) => u.id === c.investigator_id && u.is_active && !c.involved_user_ids.includes(u.id) && notActor(u),
+  );
+  const admins = () => users.filter((u) => u.is_active && u.roles.includes("client_admin") && !c.involved_user_ids.includes(u.id));
 
   switch (kind) {
-    case "new": {
+    case "new":
+    case "reclassified": {
+      // Sin nadie que la gestione (ni suplente), avisa al administrador del canal.
+      const anyManager = availableManagers(c, users, categories).length > 0 || managers().length > 0;
+      if (!anyManager) {
+        await notify(tenant, admins(), {
+          subject: `Denuncia ${c.code} sin gestor que la reciba`,
+          title: "Una denuncia no tiene gestor",
+          paragraphs: [
+            `${kind === "new" ? "Llegó" : "Se reclasificó"} la denuncia ${c.code}${ofCategory} y ningún gestor activo puede recibirla (por categoría, área o conflicto de interés).`,
+            "Mientras nadie la gestione, los plazos siguen corriendo. Revisa en Usuarios el rol, el área y las categorías de los gestores, o designa un suplente en Reglas de gestión.",
+          ],
+          path: `/${tenant.slug}/users`,
+          footer: "Este aviso no incluye el contenido de la denuncia.",
+        });
+        return;
+      }
+      const to = managers();
+      if (kind === "reclassified") {
+        await notify(tenant, to, {
+          subject: `${karin ? "Ley Karin: " : ""}denuncia ${c.code} reclasificada a tu categoría`,
+          title: "Una denuncia pasó a tu categoría",
+          paragraphs: [
+            `La denuncia ${c.code} se reclasificó${ofCategory} y ahora te corresponde gestionarla.`,
+            ...(karin ? ["Es de Ley Karin: revisa los plazos legales en la ficha."] : []),
+          ],
+          path,
+        });
+        return;
+      }
       const urgent = c.urgent_protection;
       const prefix = urgent ? "URGENTE: " : karin ? "Ley Karin: " : "";
-      await notify(tenant, managers(), {
+      await notify(tenant, to, {
         subject: `${prefix}nueva denuncia ${c.code}`,
         title: urgent ? "Denuncia con protección urgente" : "Nueva denuncia en el canal",
         paragraphs: [
-          `Llegó la denuncia ${c.code}${category ? ` (${category.name})` : ""} a una de tus categorías.`,
+          `Llegó la denuncia ${c.code}${ofCategory} a una de tus categorías.`,
           ...(urgent ? ["La persona pidió medidas de protección urgentes: revísala cuanto antes."] : []),
           ...(karin ? ["Es de Ley Karin: tienes 3 días hábiles para iniciar la investigación o derivarla a la DT."] : []),
         ],
@@ -348,7 +399,7 @@ async function notifyCase(tenant: Tenant, caseId: string, kind: CaseNotice): Pro
       await notify(tenant, [investigator], {
         subject: `Te asignaron la denuncia ${c.code}`,
         title: "Te asignaron una denuncia",
-        paragraphs: [`Quedaste a cargo de la investigación de la denuncia ${c.code}${category ? ` (${category.name})` : ""}.`],
+        paragraphs: [`Quedaste a cargo de la investigación de la denuncia ${c.code}${ofCategory}.`],
         path,
       });
       return;
@@ -368,6 +419,7 @@ async function notifyCase(tenant: Tenant, caseId: string, kind: CaseNotice): Pro
         (u) =>
           u.is_active &&
           u.roles.includes("resolver") &&
+          notActor(u) &&
           !c.involved_user_ids.includes(u.id) &&
           !!category &&
           effectiveCategories(u, [category]).length > 0,
@@ -380,6 +432,67 @@ async function notifyCase(tenant: Tenant, caseId: string, kind: CaseNotice): Pro
       });
       return;
     }
+    case "rejected": {
+      // Vuelve a quien la propuso: el investigador o, si era una desestimación, los gestores.
+      const to = c.status === "investigating" && investigator ? [investigator] : managers();
+      await notify(tenant, to, {
+        subject: `${karin ? "Informe" : "Cierre"} de la denuncia ${c.code} devuelto`,
+        title: karin ? "El informe volvió con observaciones" : "El cierre fue rechazado",
+        paragraphs: [`La propuesta para la denuncia ${c.code} fue devuelta. Revisa el motivo en la bitácora y continúa con el caso.`],
+        path,
+      });
+      return;
+    }
+    case "approved": {
+      const to = [...managers(), ...(investigator ? [investigator] : [])];
+      if (c.status === "follow_up") {
+        await notify(tenant, to, {
+          subject: `Ley Karin: informe de ${c.code} aprobado, envíalo a la DT`,
+          title: "Informe final aprobado",
+          paragraphs: [
+            `Se aprobó el informe final de la denuncia ${c.code}.`,
+            "Plazo legal: envía el expediente a la Dirección del Trabajo dentro de 2 días hábiles. Tras su pronunciamiento, las medidas se aplican dentro de 15 días corridos.",
+          ],
+          path,
+        });
+      } else {
+        await notify(tenant, to, {
+          subject: `Denuncia ${c.code} cerrada`,
+          title: "La denuncia quedó cerrada",
+          paragraphs: [`Se aprobó el cierre de la denuncia ${c.code}${ofCategory}.`],
+          path,
+        });
+        await notifyReporter(tenant, c, "closed");
+      }
+      return;
+    }
+    case "investigator_removed":
+      await notify(tenant, managers(), {
+        subject: `Denuncia ${c.code} sin investigador`,
+        title: "Hay que reasignar una denuncia",
+        paragraphs: [
+          `El investigador de la denuncia ${c.code} quedó excluido por conflicto de interés. La denuncia volvió a revisión: asigna otro investigador.`,
+        ],
+        path,
+      });
+      return;
+    case "task_investigator":
+    case "task_manager": {
+      const to = kind === "task_investigator" ? (investigator ? [investigator] : []) : managers();
+      await notify(tenant, to, {
+        subject: `Nueva tarea en la denuncia ${c.code}`,
+        title: "Tienes una tarea nueva",
+        paragraphs: [`Se agregó una tarea a tu cargo en la denuncia ${c.code}. Revisa el detalle y su plazo en la ficha.`],
+        path,
+      });
+      return;
+    }
+    case "staff_reply":
+      await notifyReporter(tenant, c, "reply");
+      return;
+    case "received":
+      await notifyReporter(tenant, c, "received");
+      return;
   }
 }
 
@@ -797,6 +910,13 @@ export async function listDeadlines(tenant: Tenant, userId: string, role: CaseRo
     .sort((a, b) => a.dueAt!.getTime() - b.dueAt!.getTime());
 }
 
+/** Denuncias que esperan la decisión del resolutor (para el resumen diario de plazos). */
+export async function listPendingResolutions(tenant: Tenant, userId: string) {
+  const ctx = await loadContext(tenant, userId);
+  const { visible } = await visibleCases(tenant, ctx, "resolver", "WHERE status = 'resolution'");
+  return visible.map(({ c }) => ({ id: c.id, code: c.code, proposedAt: c.proposed_at, isDemo: c.is_demo }));
+}
+
 /** Bandeja de mensajes: conversaciones de las denuncias abiertas o cerradas que el rol gestiona. */
 export async function listConversations(tenant: Tenant, userId: string, role: CaseRole) {
   if (!BASE_PERMISSIONS[role].message) return [];
@@ -992,6 +1112,10 @@ export async function applyCaseAction<A extends CaseAction>(
     const karin = frameworkOf(c, ctx) === "ley_karin";
     // Tras cambiar las exclusiones se revisa que el caso siga teniendo quién lo gestione.
     let coverageCheck: CaseRow | null = null;
+    // Para los avisos por correo tras confirmar la acción.
+    let reporterMessaged = false;
+    let taskAssignee: StepOwner | null = null;
+    let investigatorRemoved = false;
 
     const actor = `${ctx.me.name} · ${ROLE_LABEL[role]}`;
     const event = (label: string, detail: string | null = null, kind = "event") =>
@@ -1010,6 +1134,7 @@ export async function applyCaseAction<A extends CaseAction>(
       ]);
       // El primer contacto con el denunciante cuenta como acuse de recibo.
       await update("acknowledged_at = COALESCE(acknowledged_at, now())", []);
+      reporterMessaged = true;
     };
     const categoryName = (catId: string) => ctx.categories.find((x) => x.id === catId)?.name ?? "—";
     let summary: string;
@@ -1059,6 +1184,7 @@ export async function applyCaseAction<A extends CaseAction>(
         // Si el investigador quedó involucrado, deja el caso y vuelve a revisión para reasignarlo.
         const investigatorOut = c.investigator_id !== null && valid.includes(c.investigator_id);
         if (investigatorOut) {
+          investigatorRemoved = true;
           await update("investigator_id = NULL, status = CASE WHEN status = 'investigating' THEN 'in_review' ELSE status END", []);
         }
         await event(
@@ -1143,6 +1269,7 @@ export async function applyCaseAction<A extends CaseAction>(
           "INSERT INTO case_tasks (case_id, title, detail, assignee, due_at, created_by) VALUES ($1, $2, $3, $4, $5, $6)",
           [c.id, title, detail ?? null, assignee, dueDate ?? null, ctx.me.id],
         );
+        taskAssignee = assignee;
         const who = assignee === "investigator" ? "investigador" : "gestor";
         await event(
           "Tarea agregada",
@@ -1272,10 +1399,19 @@ export async function applyCaseAction<A extends CaseAction>(
 
     await client.query("COMMIT");
     if (coverageCheck) await ensureCoverage(tenant, coverageCheck);
-    // Aviso por correo a quien le toca actuar ahora.
-    const notice: CaseNotice | null =
-      action === "assign" ? "assigned" : action === "propose" || action === "dismiss" ? "resolution" : null;
-    if (notice) notifyLater(() => notifyCase(tenant, c.id, notice));
+    // Avisos por correo a quien le toca actuar ahora (nunca a quien hizo la acción).
+    const notices: CaseNotice[] = [];
+    if (action === "assign") notices.push("assigned");
+    if (action === "propose" || action === "dismiss") notices.push("resolution");
+    if (action === "reject") notices.push("rejected");
+    if (action === "approve") notices.push("approved");
+    if (action === "reclassify") notices.push("reclassified");
+    if (investigatorRemoved) notices.push("investigator_removed");
+    if (taskAssignee) notices.push(taskAssignee === "investigator" ? "task_investigator" : "task_manager");
+    // El cierre ya avisa al denunciante; si no, se le avisa de la respuesta nueva.
+    if (reporterMessaged && action !== "approve") notices.push("staff_reply");
+    if (action === "approve" && reporterMessaged && karin) notices.push("staff_reply");
+    for (const notice of notices) notifyLater(() => notifyCase(tenant, c.id, notice, ctx.me.id));
     return { code: c.code, summary };
   } catch (err) {
     await client.query("ROLLBACK");
@@ -1679,6 +1815,8 @@ export async function submitReport(tenant: Tenant, raw: unknown): Promise<{ id: 
     ],
   );
   notifyLater(() => notifyCase(tenant, res.rows[0]!.id, "new"));
+  // Confirmación al denunciante identificado que dejó su correo (sin la clave de seguimiento).
+  notifyLater(() => notifyCase(tenant, res.rows[0]!.id, "received"));
   return { id: res.rows[0]!.id, code, trackingKey };
 }
 

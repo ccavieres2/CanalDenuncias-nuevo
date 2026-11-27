@@ -1,5 +1,5 @@
 import { config } from "../config.js";
-import { type CaseRole, listDeadlines } from "./cases.js";
+import { type CaseRole, listDeadlines, listPendingResolutions } from "./cases.js";
 import { listUsers } from "./channel.js";
 import { layout, sendMail } from "./mail.js";
 import { type Tenant, listTenants, tenantPool } from "./tenants.js";
@@ -10,7 +10,8 @@ import { type Tenant, listTenants, tenantPool } from "./tenants.js";
  *
  * Responsable de cada plazo: los hitos legales y los pasos del gestor, los gestores que ven esa categoría (según su
  * área y categorías: Ley Karin → los gestores de Recursos Humanos); los pasos del investigador, el investigador
- * asignado. Los plazos que dependen de un tercero (la DT) no generan alertas.
+ * asignado. Los plazos que dependen de un tercero (la DT) no generan alertas. Los resolutores reciben en el resumen
+ * las denuncias que llevan más de un día esperando su decisión.
  */
 
 /** Días que se consideran «por vencer» (el mismo criterio que la columna de plazos del panel). */
@@ -31,6 +32,8 @@ export interface Alert {
 }
 
 const DAY = 86_400_000;
+/** Una denuncia por resolver entra al resumen después de este tiempo (el aviso inmediato ya salió al proponerla). */
+const RESOLUTION_WAIT = DAY;
 
 /** Plazos a cargo de la persona con ese rol, vencidos o por vencer. */
 async function alertsFor(tenant: Tenant, userId: string, role: CaseRole): Promise<Alert[]> {
@@ -92,7 +95,9 @@ const describe = (a: Alert) =>
  */
 export async function sendTenantReminders(tenant: Tenant, today: string): Promise<number> {
   const pool = tenantPool(tenant);
-  const users = (await listUsers(tenant)).filter((u) => u.is_active && u.roles.some((r) => RESPONSIBLE_ROLES.includes(r as CaseRole)));
+  const users = (await listUsers(tenant)).filter(
+    (u) => u.is_active && u.roles.some((r) => RESPONSIBLE_ROLES.includes(r as CaseRole) || r === "resolver"),
+  );
   let sent = 0;
   for (const user of users) {
     // Una persona con los dos roles recibe un solo correo con todo lo suyo.
@@ -101,9 +106,17 @@ export async function sendTenantReminders(tenant: Tenant, today: string): Promis
       for (const a of await alertsFor(tenant, user.id, role)) if (!a.isDemo) byKey.set(`${a.caseId}:${a.label}`, a);
     }
     const alerts = [...byKey.values()].sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
-    if (!alerts.length) continue;
+    const pending = user.roles.includes("resolver")
+      ? (await listPendingResolutions(tenant, user.id)).filter(
+          (r) => !r.isDemo && r.proposedAt && Date.now() - r.proposedAt.getTime() >= RESOLUTION_WAIT,
+        )
+      : [];
+    if (!alerts.length && !pending.length) continue;
     const overdue = alerts.filter((a) => a.days < 0);
     const soon = alerts.filter((a) => a.days >= 0);
+    // Urgente: un plazo legal vencido o que vence hoy o mañana.
+    const urgent = alerts.some((a) => a.legal && a.days <= 1);
+    const urgentLine = "Hay plazos legales vencidos o que vencen hoy o mañana: revísalos cuanto antes.";
 
     // Reserva el envío del día; si ya existe, otra ejecución (u otra instancia) ya lo mandó.
     const reserved = await pool.query(
@@ -114,28 +127,39 @@ export async function sendTenantReminders(tenant: Tenant, today: string): Promis
 
     const title = overdue.length
       ? `Tienes ${overdue.length} ${overdue.length === 1 ? "plazo vencido" : "plazos vencidos"}`
-      : `Tienes ${soon.length} ${soon.length === 1 ? "plazo por vencer" : "plazos por vencer"}`;
+      : soon.length
+        ? `Tienes ${soon.length} ${soon.length === 1 ? "plazo por vencer" : "plazos por vencer"}`
+        : `Tienes ${pending.length} ${pending.length === 1 ? "denuncia por resolver" : "denuncias por resolver"}`;
     const lines = [
+      ...(urgent ? [urgentLine] : []),
       ...(overdue.length ? ["Vencidos:", ...overdue.map(describe)] : []),
       ...(soon.length ? [`Por vencer (próximos ${DUE_SOON_DAYS} días):`, ...soon.map(describe)] : []),
+      ...(pending.length
+        ? ["Esperan tu decisión:", ...pending.map((r) => `${r.code} · conclusión propuesta el ${formatDate(r.proposedAt!)}`)]
+        : []),
     ];
-    const link = `${config.appUrl}/${tenant.slug}/deadlines`;
+    const link = `${config.appUrl}/${tenant.slug}/${alerts.length ? "deadlines" : "cases"}`;
     try {
-      await sendMail(
+      const route = await sendMail(
         {
           to: user.email,
-          subject: `${title} en el canal de denuncias`,
+          subject: `${urgent ? "URGENTE: " : ""}${title} en el canal de denuncias`,
           text: [`Hola ${user.name}:`, "", `${title} en las denuncias a tu cargo.`, "", ...lines, "", `Revísalos en: ${link}`].join("\n"),
           html: layout({
             organization: tenant.name,
             title,
-            paragraphs: [`Hola ${user.name}: estas son las denuncias a tu cargo con plazos vencidos o por vencer.`, ...lines, `Revísalos en ${link}`],
+            paragraphs: [`Hola ${user.name}: estas son las denuncias a tu cargo con plazos vencidos, por vencer o que esperan tu decisión.`, ...lines, `Revísalos en ${link}`],
             footer:
               "Recibes este resumen porque tienes denuncias a tu cargo en el canal. Se envía como máximo una vez al día mientras haya plazos pendientes.",
           }),
         },
         { tenant, organization: tenant.name },
       );
+      if (!route) {
+        // Sin ningún SMTP no se envió: se libera el día para reintentar cuando haya correo configurado.
+        await pool.query("DELETE FROM deadline_reminders WHERE user_id = $1 AND sent_on = $2", [user.id, today]);
+        return sent;
+      }
       sent++;
     } catch (err) {
       // Si falla, se libera el día para reintentar en la próxima ejecución.

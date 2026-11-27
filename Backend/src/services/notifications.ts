@@ -50,6 +50,57 @@ export async function notify(tenant: Tenant, recipients: Recipient[], notice: No
   }
 }
 
+/**
+ * Aviso al denunciante identificado que dejó su correo: recepción, respuesta nueva del equipo y cierre. Nunca lleva
+ * el contenido ni la clave de seguimiento (el correo puede leerlo otra persona): solo invita a entrar al portal. Las
+ * denuncias anónimas no tienen correo, y las registradas sin clave (p. ej. notificadas por la DT) no tienen portal.
+ */
+export async function notifyReporter(
+  tenant: Tenant,
+  c: { code: string; is_anonymous: boolean; reporter_name: string | null; reporter_email: string | null; tracking_key_hash: string | null },
+  kind: "received" | "reply" | "closed",
+): Promise<void> {
+  const email = c.reporter_email?.trim();
+  if (c.is_anonymous || !email || !c.tracking_key_hash) return;
+  const link = `${config.appUrl}/${tenant.slug}/denuncias/seguimiento`;
+  const { subject, title, body } = {
+    received: {
+      subject: `Recibimos tu denuncia ${c.code}`,
+      title: "Recibimos tu denuncia",
+      body: `Tu denuncia ${c.code} llegó al canal de denuncias de ${tenant.name}. Puedes revisar su estado y conversar con el equipo en el portal, con el código y la clave de seguimiento que se mostraron al enviarla. Guarda tu clave: por seguridad no la enviamos por correo.`,
+    },
+    reply: {
+      subject: `Tienes una respuesta en tu denuncia ${c.code}`,
+      title: "Tienes una respuesta nueva",
+      body: `El equipo que gestiona tu denuncia ${c.code} en ${tenant.name} te escribió. Ingresa al portal con tu código y clave de seguimiento para leer el mensaje.`,
+    },
+    closed: {
+      subject: `Tu denuncia ${c.code} fue cerrada`,
+      title: "Tu denuncia fue cerrada",
+      body: `La denuncia ${c.code} en ${tenant.name} terminó su proceso. Ingresa al portal con tu código y clave de seguimiento para ver la respuesta.`,
+    },
+  }[kind];
+  const paragraphs = [`Hola${c.reporter_name ? ` ${c.reporter_name}` : ""}:`, body, `Portal de seguimiento: ${link}`];
+  try {
+    await sendMail(
+      {
+        to: email,
+        subject,
+        text: paragraphs.join("\n\n"),
+        html: layout({
+          organization: tenant.name,
+          title,
+          paragraphs,
+          footer: "Por tu privacidad, este correo no incluye el contenido de tu denuncia ni tu clave de seguimiento.",
+        }),
+      },
+      { tenant, organization: tenant.name },
+    );
+  } catch (err) {
+    console.error(`[avisos] no se pudo avisar al denunciante en ${tenant.slug}:`, err);
+  }
+}
+
 /** Lanza el aviso sin esperar: la respuesta al usuario no depende del correo. */
 export function notifyLater(task: () => Promise<void>): void {
   task().catch((err) => console.error("[avisos] falló la preparación de un aviso:", err));
