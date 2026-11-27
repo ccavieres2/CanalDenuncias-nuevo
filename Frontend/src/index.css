@@ -33,6 +33,87 @@
 
   --shadow-card: 0 1px 2px rgb(3 16 51 / 0.04), 0 1px 3px rgb(3 16 51 / 0.06);
   --shadow-pop: 0 12px 32px -8px rgb(3 16 51 / 0.2), 0 4px 8px -4px rgb(3 16 51 / 0.08);
+
+  /* Animaciones de entrada: suaves y cortas (≤ 0,5 s) para que la carga se sienta fluida sin hacer esperar. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise-in: rise-in 0.5s var(--ease-out-soft) both;
+  --animate-fade-in: fade-in 0.25s ease-out both;
+  --animate-pop-in: pop-in 0.18s var(--ease-out-soft) both;
+  --animate-sheet-up: sheet-up 0.35s var(--ease-out-soft) both;
+  /* Los «Cargando…» aparecen con retraso: si los datos llegan rápido, no alcanzan a parpadear. */
+  --animate-loading: fade-in 0.3s ease-out 0.25s both;
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+  }
+  @keyframes sheet-up {
+    from {
+      opacity: 0;
+      transform: translateY(32px);
+    }
+  }
+}
+
+/*
+ * Entrada de cada página: sus bloques (migas, encabezado, paneles…) suben y aparecen en cascada. Se aplica en el
+ * contenedor de los diseños (ConsoleShell, PortalLayout), así que ninguna página tiene que hacer nada. Si la página
+ * tiene un único contenedor (p. ej. <div className="space-y-6">), la cascada se aplica a los hijos de ese contenedor.
+ * Al llegar los datos, lo que se monta de nuevo (el contenido que reemplaza al «Cargando…») también entra animado.
+ */
+.page-enter > :not(:only-child),
+.page-enter > :only-child > * {
+  animation: var(--animate-rise-in);
+}
+.page-enter > :nth-child(2),
+.page-enter > :only-child > :nth-child(2) {
+  animation-delay: 50ms;
+}
+.page-enter > :nth-child(3),
+.page-enter > :only-child > :nth-child(3) {
+  animation-delay: 100ms;
+}
+.page-enter > :nth-child(4),
+.page-enter > :only-child > :nth-child(4) {
+  animation-delay: 150ms;
+}
+.page-enter > :nth-child(n + 5),
+.page-enter > :only-child > :nth-child(n + 5) {
+  animation-delay: 200ms;
+}
+
+/* Las filas de las tablas que llegan después (al cargar o filtrar) aparecen con un fundido breve. */
+.page-enter tbody > tr {
+  animation: var(--animate-fade-in);
+}
+
+/* Quien pide menos movimiento en su sistema ve todo al instante. */
+@media (prefers-reduced-motion: reduce) {
+  /* Los indicadores de carga (animate-spin) siguen girando: sin ellos no se notaría que algo está cargando. */
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 html {

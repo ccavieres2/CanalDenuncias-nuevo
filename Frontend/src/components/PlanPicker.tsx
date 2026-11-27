@@ -50,7 +50,7 @@ export function PlanPicker({
   onChange: (id: string) => void;
   error?: string;
 }) {
-  if (!plans) return <p className="text-sm text-gray-500">Cargando planes…</p>;
+  if (!plans) return <p className="text-sm text-gray-500 animate-loading">Cargando planes…</p>;
   const options = plans.filter((p) => p.isActive || p.id === value);
   const selected = plans.find((p) => p.id === value);
   return (

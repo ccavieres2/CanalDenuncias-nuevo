@@ -186,7 +186,7 @@ export function TenantDetailPage() {
               </Button>
             }
           >
-            {plan ? <PlanSummary plan={plan} /> : <p className="text-sm text-gray-500">Cargando…</p>}
+            {plan ? <PlanSummary plan={plan} /> : <p className="text-sm text-gray-500 animate-loading">Cargando…</p>}
           </Panel>
 
           <Panel
@@ -229,7 +229,7 @@ export function TenantDetailPage() {
                 )}
               </dl>
             ) : (
-              <p className="text-sm text-gray-500">Cargando…</p>
+              <p className="text-sm text-gray-500 animate-loading">Cargando…</p>
             )}
           </Panel>
 
@@ -249,7 +249,7 @@ export function TenantDetailPage() {
                 </KeyValue>
               </dl>
             ) : (
-              <p className="text-sm text-gray-500">Cargando…</p>
+              <p className="text-sm text-gray-500 animate-loading">Cargando…</p>
             )}
           </Panel>
         </div>
@@ -271,7 +271,7 @@ export function TenantDetailPage() {
             }
           >
             {admins === null ? (
-              <p className="px-6 py-16 text-center text-sm text-gray-500">Cargando…</p>
+              <p className="px-6 py-16 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
             ) : admins.length === 0 ? (
               <EmptyState title="Sin administradores" description="Esta empresa no tiene administradores registrados." />
             ) : (
@@ -344,7 +344,7 @@ export function TenantDetailPage() {
             }
           >
             {activity === null ? (
-              <p className="px-6 py-10 text-center text-sm text-gray-500">Cargando…</p>
+              <p className="px-6 py-10 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
             ) : activity.length === 0 ? (
               <p className="px-6 py-10 text-center text-sm text-gray-500">Sin actividad registrada.</p>
             ) : (

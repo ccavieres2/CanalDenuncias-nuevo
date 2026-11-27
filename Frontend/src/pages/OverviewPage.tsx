@@ -77,7 +77,7 @@ export function OverviewPage() {
           }
         >
           {!data ? (
-            <p className="px-6 py-12 text-center text-sm text-gray-500">Cargando…</p>
+            <p className="px-6 py-12 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
           ) : data.recentActivity.length === 0 ? (
             <p className="px-6 py-12 text-center text-sm text-gray-500">Todavía no hay actividad registrada.</p>
           ) : (
@@ -92,7 +92,7 @@ export function OverviewPage() {
         <div className="space-y-6">
           <Panel title="Requiere atención">
             {!data ? (
-              <p className="text-sm text-gray-500">Cargando…</p>
+              <p className="text-sm text-gray-500 animate-loading">Cargando…</p>
             ) : data.attention.length === 0 && mfaPending === 0 ? (
               <div className="flex items-center gap-3 text-sm text-gray-600">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
@@ -149,7 +149,7 @@ export function OverviewPage() {
             }
           >
             {!data ? (
-              <p className="px-6 py-8 text-center text-sm text-gray-500">Cargando…</p>
+              <p className="px-6 py-8 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
             ) : data.recentTenants.length === 0 ? (
               <p className="px-6 py-8 text-center text-sm text-gray-500">Aún no hay empresas.</p>
             ) : (

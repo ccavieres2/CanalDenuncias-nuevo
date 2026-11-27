@@ -64,7 +64,7 @@ export function PlansPage() {
       )}
 
       {plans === null ? (
-        <p className="py-16 text-center text-sm text-gray-500">Cargando planes…</p>
+        <p className="py-16 text-center text-sm text-gray-500 animate-loading">Cargando planes…</p>
       ) : (
         <div className="grid items-start gap-6 md:grid-cols-2 2xl:grid-cols-3">
           {plans.map((p) => (

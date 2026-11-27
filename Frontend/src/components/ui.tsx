@@ -244,7 +244,7 @@ export function Spinner({ className = "size-4" }: { className?: string }) {
 export function FullPageSpinner() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas text-highlight">
-      <Spinner className="size-7" />
+      <Spinner className="size-7 animate-loading" />
     </div>
   );
 }
@@ -408,9 +408,9 @@ export function Modal({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-gray-950/40 backdrop-blur-[2px] sm:items-start sm:p-6 sm:pt-[8vh]">
+    <div className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center overflow-y-auto bg-gray-950/40 backdrop-blur-[2px] sm:items-start sm:p-6 sm:pt-[8vh]">
       <div className="absolute inset-0" onClick={onClose} />
-      <div role="dialog" aria-modal className={`relative max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-pop sm:max-h-none sm:overflow-visible sm:rounded-2xl ${MODAL_WIDTHS[size]}`}>
+      <div role="dialog" aria-modal className={`relative max-h-[92vh] w-full animate-sheet-up overflow-y-auto rounded-t-2xl bg-white shadow-pop sm:animate-rise-in sm:max-h-none sm:overflow-visible sm:rounded-2xl ${MODAL_WIDTHS[size]}`}>
         <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">{title}</h2>

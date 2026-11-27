@@ -283,7 +283,7 @@ export function CaseDetailPage() {
     return error ? (
       <Alert>{error}</Alert>
     ) : (
-      <p className="py-16 text-center text-sm text-gray-500">Cargando…</p>
+      <p className="py-16 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
     );
 
   const c = data.case;

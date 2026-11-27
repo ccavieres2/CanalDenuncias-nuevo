@@ -111,7 +111,7 @@ export function AlertsBell({ apiBase, token, basePath }: { apiBase: string; toke
         )}
       </button>
       {open && (
-        <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line bg-white shadow-pop">
+        <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-2rem))] origin-top-right animate-pop-in overflow-hidden rounded-xl border border-line bg-white shadow-pop">
           <div className="border-b border-line-soft px-4 py-3.5">
             <p className="text-sm font-semibold text-gray-900">Alertas de plazos</p>
             <p className="text-xs text-gray-500">Denuncias a tu cargo vencidas o que vencen en los próximos {data?.dueSoonDays ?? 5} días.</p>

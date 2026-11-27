@@ -101,7 +101,7 @@ function AdminHome() {
           }
         >
           {!data ? (
-            <p className="text-sm text-gray-500">Cargando…</p>
+            <p className="text-sm text-gray-500 animate-loading">Cargando…</p>
           ) : (
             <>
               <div className="mb-6 h-2 overflow-hidden rounded-full bg-gray-100">
@@ -241,7 +241,7 @@ function MemberHome() {
             }
           >
             {cases === null ? (
-              <p className="px-6 py-10 text-center text-sm text-gray-500">Cargando…</p>
+              <p className="px-6 py-10 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
             ) : open.length === 0 ? (
               <div className="px-6 py-12 text-center">
                 <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">

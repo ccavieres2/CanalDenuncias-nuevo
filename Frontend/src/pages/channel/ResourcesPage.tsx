@@ -126,7 +126,7 @@ export function ResourcesPage() {
         <div className="min-w-0 space-y-6">
           <Panel title="Política del canal" description="Publicada por el administrador del canal para los denunciantes.">
             {!data ? (
-              <p className="text-sm text-gray-500">Cargando…</p>
+              <p className="text-sm text-gray-500 animate-loading">Cargando…</p>
             ) : data.policy.trim() ? (
               <div className="text-[15px] leading-relaxed whitespace-pre-line text-gray-800">{data.policy}</div>
             ) : (

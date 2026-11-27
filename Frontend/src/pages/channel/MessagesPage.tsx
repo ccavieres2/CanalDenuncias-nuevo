@@ -50,7 +50,7 @@ export function MessagesPage() {
 
       <Panel flush title="Conversaciones" counter={items?.length}>
         {items === null ? (
-          <p className="px-6 py-16 text-center text-sm text-gray-500">Cargando…</p>
+          <p className="px-6 py-16 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
         ) : items.length === 0 ? (
           <EmptyState
             title="Sin conversaciones"

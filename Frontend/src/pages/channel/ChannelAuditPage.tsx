@@ -100,7 +100,7 @@ export function ChannelAuditPage() {
         }
       >
         {events === null ? (
-          <p className="px-6 py-16 text-center text-sm text-gray-500">Cargando eventos…</p>
+          <p className="px-6 py-16 text-center text-sm text-gray-500 animate-loading">Cargando eventos…</p>
         ) : events.length === 0 ? (
           <EmptyState
             title={category || query ? "Sin resultados" : "Sin eventos"}

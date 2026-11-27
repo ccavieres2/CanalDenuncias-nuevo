@@ -230,7 +230,7 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
         }
       >
         {scoped === null ? (
-          <p className="px-6 py-16 text-center text-sm text-gray-500">
+          <p className="px-6 py-16 text-center text-sm text-gray-500 animate-loading">
             Cargando denuncias…
           </p>
         ) : visible.length === 0 ? (

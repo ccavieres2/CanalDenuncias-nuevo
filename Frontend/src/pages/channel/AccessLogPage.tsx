@@ -72,7 +72,7 @@ export function AccessLogPage() {
         toolbar={<SearchInput value={search} onChange={setSearch} placeholder="Buscar por usuario, código de denuncia o IP" />}
       >
         {events === null ? (
-          <p className="px-6 py-16 text-center text-sm text-gray-500">Cargando…</p>
+          <p className="px-6 py-16 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
         ) : events.length === 0 ? (
           <EmptyState title="Sin accesos registrados" description="Aún nadie ha abierto una denuncia." />
         ) : (

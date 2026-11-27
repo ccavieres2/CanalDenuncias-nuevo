@@ -73,7 +73,7 @@ export function TeamPage() {
 
       <Panel flush title="Miembros" counter={members?.length}>
         {members === null ? (
-          <p className="px-6 py-16 text-center text-sm text-gray-500">Cargando…</p>
+          <p className="px-6 py-16 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
         ) : (
           <>
             <div className="relative hidden overflow-x-auto md:block">

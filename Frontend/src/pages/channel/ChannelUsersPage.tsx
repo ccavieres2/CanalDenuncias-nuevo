@@ -191,7 +191,7 @@ export function ChannelUsersPage() {
           }
         >
           {members === null ? (
-            <p className="px-6 py-16 text-center text-sm text-gray-500">Cargando usuarios…</p>
+            <p className="px-6 py-16 text-center text-sm text-gray-500 animate-loading">Cargando usuarios…</p>
           ) : visible.length === 0 ? (
             <EmptyState title="Sin resultados" description="Ningún usuario coincide con los filtros." />
           ) : (

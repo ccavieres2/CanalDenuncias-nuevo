@@ -51,7 +51,7 @@ export function DeadlinesPage() {
       )}
 
       {items === null ? (
-        <p className="py-16 text-center text-sm text-gray-500">Cargando plazos…</p>
+        <p className="py-16 text-center text-sm text-gray-500 animate-loading">Cargando plazos…</p>
       ) : items.length === 0 ? (
         <Panel>
           <EmptyState title="Sin plazos pendientes" description="No hay denuncias abiertas con vencimientos a tu cargo." />

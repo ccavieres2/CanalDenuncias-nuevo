@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useParams } from "react-router";
+import { Link, Outlet, useLocation, useParams } from "react-router";
 import { BrandLogo } from "../../components/Brand";
 import { FullPageSpinner, Icon } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
@@ -12,6 +12,7 @@ import type { PortalContext, PublicPortal } from "../../lib/portal";
  */
 export function PortalLayout() {
   const { slug = "" } = useParams();
+  const { pathname } = useLocation();
   const [data, setData] = useState<PublicPortal | null>(null);
   const [missing, setMissing] = useState(false);
   const apiBase = `/t/${slug}/public`;
@@ -62,7 +63,7 @@ export function PortalLayout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+      <main key={pathname} className="page-enter mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
         <Outlet context={context} />
       </main>
 

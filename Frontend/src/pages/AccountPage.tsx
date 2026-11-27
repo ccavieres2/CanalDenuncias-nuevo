@@ -83,7 +83,7 @@ export function AccountView({
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-gray-500">Cargando…</p>
+              <p className="text-sm text-gray-500 animate-loading">Cargando…</p>
             )}
           </Panel>
 

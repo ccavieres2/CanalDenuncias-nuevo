@@ -80,7 +80,7 @@ export function TenantsListPage() {
         toolbar={<SearchInput value={query} onChange={setQuery} placeholder="Buscar por nombre o slug" />}
       >
         {tenants === null ? (
-          <p className="px-6 py-16 text-center text-sm text-gray-500">Cargando empresas…</p>
+          <p className="px-6 py-16 text-center text-sm text-gray-500 animate-loading">Cargando empresas…</p>
         ) : tenants.length === 0 ? (
           <EmptyState
             title="No hay empresas"

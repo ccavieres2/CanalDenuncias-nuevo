@@ -269,7 +269,8 @@ export function LoginCard({
 
         <div className="flex flex-1 items-center justify-center px-6 py-12 sm:px-10">
           <div
-            className={`w-full ${step.kind === "setup" || step.kind === "recovery" || step.kind === "password" || step.kind === "role" || step.kind === "resetPassword" ? "max-w-[460px]" : "max-w-[400px]"}`}
+            key={step.kind}
+            className={`w-full animate-rise-in ${step.kind === "setup" || step.kind === "recovery" || step.kind === "password" || step.kind === "role" || step.kind === "resetPassword" ? "max-w-[460px]" : "max-w-[400px]"}`}
           >
             {(step.kind === "setup" || step.kind === "verify" || resetting) && (
               <button

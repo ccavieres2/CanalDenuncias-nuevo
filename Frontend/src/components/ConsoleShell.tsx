@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { initials } from "../lib/ui-helpers";
 import { Brand, BrandLogo, BrandMark } from "./Brand";
 import { MenuIcon, type NavIconName } from "./NavIcon";
@@ -62,6 +62,7 @@ export function ConsoleShell({
   headerActions,
   children,
 }: ShellProps) {
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   // Escritorio: la barra lateral se puede contraer a solo íconos. Se recuerda en este navegador (si no se puede
   // guardar, por ejemplo en modo privado, simplemente parte expandida).
@@ -185,7 +186,10 @@ export function ConsoleShell({
         </header>
 
         <main className="px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-[1800px]">{children}</div>
+          {/* La clave por ruta vuelve a montar la página al navegar, para que siempre entre con la animación. */}
+          <div key={pathname} className="page-enter mx-auto max-w-[1800px]">
+            {children}
+          </div>
         </main>
       </div>
     </div>
@@ -359,7 +363,7 @@ function UserMenu({
         />
       </button>
       {open && (
-        <div className="absolute right-0 mt-2 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line bg-white shadow-pop">
+        <div className="absolute right-0 mt-2 w-[min(18rem,calc(100vw-2rem))] origin-top-right animate-pop-in overflow-hidden rounded-xl border border-line bg-white shadow-pop">
           <div className="flex items-center gap-3 px-4 py-4">
             <Avatar label={initials(user.name)} className="size-10 text-sm" />
             <div className="min-w-0">

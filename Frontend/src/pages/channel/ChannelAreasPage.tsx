@@ -51,7 +51,7 @@ export function ChannelAreasPage() {
 
       <Panel flush title="Áreas" counter={areas?.length}>
         {areas === null ? (
-          <p className="px-6 py-16 text-center text-sm text-gray-500">Cargando…</p>
+          <p className="px-6 py-16 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
         ) : (
           <ul className="grid divide-y divide-line-soft sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-3">
             {areas.map((a) => (
@@ -255,7 +255,7 @@ function AreaCategoriesModal({
       <div className="space-y-6">
         {error && <Alert>{error}</Alert>}
         {!categories ? (
-          <p className="text-sm text-gray-500">Cargando…</p>
+          <p className="text-sm text-gray-500 animate-loading">Cargando…</p>
         ) : (
           FRAMEWORK_ORDER.map((fw) => {
             const items = categories.filter((c) => c.legal_framework === fw);

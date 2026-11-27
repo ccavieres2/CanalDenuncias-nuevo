@@ -82,7 +82,7 @@ export function ChannelPortalPage() {
       )}
 
       {!form ? (
-        <p className="py-16 text-center text-sm text-gray-500">Cargando…</p>
+        <p className="py-16 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
       ) : (
         <form onSubmit={handleSubmit} className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
           <div className="min-w-0 space-y-6">

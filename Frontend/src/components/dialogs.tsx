@@ -216,7 +216,7 @@ export function RowMenu({ actions, label = "Acciones" }: { actions: RowAction[];
           ref={menu}
           role="menu"
           style={pos ? { top: pos.top, right: pos.right } : { visibility: "hidden" }}
-          className="fixed z-50 min-w-56 overflow-hidden rounded-xl border border-line bg-white py-1.5 shadow-pop"
+          className="fixed z-50 min-w-56 origin-top-right animate-pop-in overflow-hidden rounded-xl border border-line bg-white py-1.5 shadow-pop"
         >
           {visible.map((a) => (
             <button

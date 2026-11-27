@@ -315,7 +315,7 @@ export function ChannelFlowsPage() {
 
       {!data ? (
         !error && (
-          <p className="py-16 text-center text-sm text-gray-500">Cargando…</p>
+          <p className="py-16 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
         )
       ) : tab === "ley_karin" ? (
         <Panel

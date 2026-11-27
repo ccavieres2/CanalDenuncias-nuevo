@@ -376,7 +376,7 @@ export function MailSettings({
     return error ? (
       <Alert>{error}</Alert>
     ) : (
-      <p className="py-16 text-center text-sm text-gray-500">Cargando…</p>
+      <p className="py-16 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
     );
 
   const preset = PRESETS.find((p) => p.id === form.preset)!;

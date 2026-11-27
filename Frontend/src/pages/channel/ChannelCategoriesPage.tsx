@@ -80,7 +80,7 @@ export function ChannelCategoriesPage() {
       )}
 
       {categories === null ? (
-        <p className="py-16 text-center text-sm text-gray-500">Cargando categorías…</p>
+        <p className="py-16 text-center text-sm text-gray-500 animate-loading">Cargando categorías…</p>
       ) : (
         <div className="space-y-6">
           {FRAMEWORK_ORDER.map((fw) => {
