@@ -36,12 +36,14 @@
 
   /* Animaciones de entrada: suaves y cortas (≤ 0,5 s) para que la carga se sienta fluida sin hacer esperar. */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-rise-in: rise-in 0.5s var(--ease-out-soft) both;
-  --animate-fade-in: fade-in 0.25s ease-out both;
-  --animate-pop-in: pop-in 0.18s var(--ease-out-soft) both;
-  --animate-sheet-up: sheet-up 0.35s var(--ease-out-soft) both;
+  /* «backwards» y no «both»: si la animación de transform queda aplicada al terminar, el bloque pasa a ser la
+     referencia de los elementos «fixed» que contiene y los menús y ventanas aparecen corridos. */
+  --animate-rise-in: rise-in 0.5s var(--ease-out-soft) backwards;
+  --animate-fade-in: fade-in 0.25s ease-out backwards;
+  --animate-pop-in: pop-in 0.18s var(--ease-out-soft) backwards;
+  --animate-sheet-up: sheet-up 0.35s var(--ease-out-soft) backwards;
   /* Los «Cargando…» aparecen con retraso: si los datos llegan rápido, no alcanzan a parpadear. */
-  --animate-loading: fade-in 0.3s ease-out 0.25s both;
+  --animate-loading: fade-in 0.3s ease-out 0.25s backwards;
 
   @keyframes rise-in {
     from {
