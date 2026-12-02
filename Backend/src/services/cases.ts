@@ -110,6 +110,8 @@ interface CaseRow {
   company_relation: CompanyRelation | null;
   other_company: string | null;
   report_approved_at: Date | null;
+  /** Cuándo salió de Ley Karin por reclasificación (ya no se puede desestimar). */
+  left_karin_at: Date | null;
   origin_channel: string | null;
   external_due_at: Date | null;
   reporter_rut: string | null;
@@ -130,8 +132,9 @@ interface CaseRow {
 }
 
 /** Ley Karin: quién realizó la conducta respecto de la persona afectada. */
-export type OffenderRelation = "superior" | "peer" | "subordinate" | "third_party" | "other_company";
-const OFFENDER_RELATIONS = ["superior", "peer", "subordinate", "third_party", "other_company"] as const;
+export type OffenderRelation = "employer" | "superior" | "peer" | "subordinate" | "third_party" | "other_company";
+/** «employer»: el empleador o quien lo representa (gerente, administrador, art. 4 CT): siempre investiga la DT. */
+const OFFENDER_RELATIONS = ["employer", "superior", "peer", "subordinate", "third_party", "other_company"] as const;
 
 /** Qué puede hacer el rol en general (se muestra en la ficha aunque el estado actual no lo permita). */
 export interface CasePermissions {
@@ -208,6 +211,13 @@ function milestonesOf(c: CaseRow, ctx: Ctx, records: RecordsByCase, data: FlowDa
   const category = ctx.categories.find((x) => x.id === c.category_id)!;
   return procedureFor(category.legal_framework, c, records.get(c.id) ?? new Map(), flowOf(c, ctx, data));
 }
+
+/**
+ * Hitos legales que aún no se registran (sin contar los que dependen de un tercero ni los opcionales). Una denuncia
+ * no se cierra con ellos pendientes: el expediente tiene que acreditar que se cumplió el procedimiento.
+ */
+const pendingLegal = (milestones: Milestone[], except: string) =>
+  milestones.filter((m) => m.legal && !m.done && !m.optional && !m.external && m.key !== except);
 
 /** Pasos obligatorios del flujo de la empresa que aún no se registran (bloquean el cierre). */
 const pendingRequired = (milestones: Milestone[], owner?: "investigator") =>
@@ -567,7 +577,8 @@ function availableActions(
     if (open && c.tracking_key_hash) actions.push("message");
     if (open) actions.push("note", "involve");
     // Una denuncia Ley Karin no se puede desestimar: siempre se investiga o se deriva a la DT.
-    if (!karin && early) actions.push("dismiss");
+    // Tampoco la que salió de Ley Karin por reclasificación: si no, reclasificar serviría para descartarla.
+    if (!karin && early && !c.left_karin_at) actions.push("dismiss");
   }
   if (role === "investigator" && c.investigator_id === ctx.me.id) {
     if (c.status === "investigating") actions.push("diligence", "propose");
@@ -580,8 +591,13 @@ function availableActions(
     const ownWork = c.investigator_id === ctx.me.id || c.proposed_by === ctx.me.id;
     // Una desestimación no exige los pasos del flujo (no hubo investigación).
     const missing = c.finding === "inadmissible" ? [] : pendingRequired(milestones);
+    // Fuera de Ley Karin, aprobar cierra la denuncia: antes deben constar los hitos legales (p. ej. el reporte a la Agencia).
+    const legalMissing = karin ? [] : pendingLegal(milestones, "");
     if (ctx.settings.caseRules.mode === "complete" && ownWork) {
       approveBlockedReason = "Participaste en este caso: en la modalidad completa otra persona del comité debe resolverlo.";
+    } else if (legalMissing.length) {
+      approveBlockedReason = `Faltan hitos legales por registrar: ${legalMissing.map((m) => m.label).join(", ")}. Devuelve el caso para completarlos.`;
+      actions.push("reject");
     } else if (missing.length) {
       approveBlockedReason = `Faltan pasos obligatorios del flujo de la empresa: ${missing.map((m) => m.label).join(", ")}. Devuelve el caso para completarlos.`;
       actions.push("reject");
@@ -1037,7 +1053,9 @@ export const ACTION_SCHEMAS = {
   reject: z.object({ reason: text(10, 3000, "El motivo") }),
   message: z.object({ body: text(1, 5000, "El mensaje") }),
   set_route: z.object({
-    route: z.enum(["internal", "dt"], { message: "Elige quién investiga" }),
+    route: z.enum(["internal", "dt", "principal"], { message: "Elige quién investiga" }),
+    // Ley Karin: el gestor puede indicar que la persona denunciada es el empleador o lo representa (art. 4 CT).
+    employerAccused: z.boolean().default(false),
     companyRelation: z.enum(COMPANY_RELATIONS, { message: "Indica qué empresas están involucradas" }),
     otherCompany: optionalText(150),
     reason: optionalText(1000),
@@ -1142,7 +1160,7 @@ export async function applyCaseAction<A extends CaseAction>(
     switch (action) {
       case "start_review": {
         // Si investiga la DT, la empresa queda en seguimiento: medidas y espera del informe de la DT.
-        await update("status = $2, acknowledged_at = COALESCE(acknowledged_at, now())", [c.route === "dt" ? "follow_up" : "in_review"]);
+        await update("status = $2, acknowledged_at = COALESCE(acknowledged_at, now())", [c.route === "dt" || c.route === "principal" ? "follow_up" : "in_review"]);
         const hasMailbox = c.tracking_key_hash !== null;
         if (hasMailbox) await staffMessage(ACK_MESSAGE);
         await event("Revisión iniciada", hasMailbox ? "Se envió el acuse de recibo al denunciante." : null);
@@ -1160,14 +1178,23 @@ export async function applyCaseAction<A extends CaseAction>(
           throw new HttpError(400, "Una denuncia notificada por la DT debe mantenerse en una categoría de Ley Karin.");
         }
         // Al salir de Ley Karin se descarta la definición de ruta; al entrar, habrá que definirla.
-        const leavesKarin = category.legal_framework !== "ley_karin";
-        await update(`category_id = $2, due_at = $3${leavesKarin ? ", route = NULL, company_relation = NULL" : ""}`, [
+        const leavesKarin = karin && category.legal_framework !== "ley_karin";
+        // Definido quién investiga, ya corre el procedimiento legal (avisos a la DT o a la principal): no se saca.
+        if (leavesKarin && c.route) {
+          throw new HttpError(409, "Esta denuncia ya tiene definido quién la investiga según la Ley Karin: no se puede sacar de Ley Karin.");
+        }
+        await update(`category_id = $2, due_at = $3${leavesKarin ? ", route = NULL, company_relation = NULL, left_karin_at = now()" : ""}`, [
           category.id,
           caseDueDate(category.legal_framework, c.received_at),
         ]);
         // Entra al flujo vigente de su nuevo marco.
         await stampFlow(client, c.id, category.legal_framework, c.received_at);
-        await event("Denuncia reclasificada", `De «${categoryName(c.category_id)}» a «${category.name}». Motivo: ${reason}`);
+        await event(
+          "Denuncia reclasificada",
+          `De «${categoryName(c.category_id)}» a «${category.name}». Motivo: ${reason}` +
+            (leavesKarin ? " Salió de Ley Karin: ya no se puede desestimar y su cierre lo resuelve el comité." : ""),
+          leavesKarin ? "decision" : "event",
+        );
         summary = `Reclasificada como ${category.name}.`;
         break;
       }
@@ -1200,30 +1227,61 @@ export async function applyCaseAction<A extends CaseAction>(
         break;
       }
       case "set_route": {
-        const { route, companyRelation, otherCompany, reason } = input as ActionInput<"set_route">;
-        if (c.reporter_requests_dt && route === "internal") {
+        const { route, companyRelation, otherCompany, reason, employerAccused } = input as ActionInput<"set_route">;
+        const againstEmployer = employerAccused || c.offender_relation === "employer";
+        if (againstEmployer && route !== "dt") {
+          throw new HttpError(
+            400,
+            "La denuncia es contra el empleador o quien lo representa (art. 4 del Código del Trabajo): siempre se deriva a la Dirección del Trabajo (art. 12 DS 21/2024).",
+          );
+        }
+        if (c.reporter_requests_dt && route !== "dt") {
           throw new HttpError(400, "El denunciante pidió que investigue la Dirección del Trabajo: la empresa debe derivarla (art. 211-C).");
         }
         if ((companyRelation === "contractor" || companyRelation === "principal") && !otherCompany) {
           throw new HttpError(400, "Indica el nombre de la otra empresa.");
         }
+        // Personas de distintas empresas y esta es la contratista: investiga siempre la principal (art. 24 DS 21/2024).
+        if (companyRelation === "principal" && route === "internal") {
+          throw new HttpError(
+            400,
+            "Involucra a personal de la empresa principal o usuaria: la investiga siempre la principal (art. 24 DS 21/2024). Remítesela, o derívala a la DT si así lo pidió la persona.",
+          );
+        }
+        if (route === "principal" && companyRelation !== "principal") {
+          throw new HttpError(400, "La empresa principal investiga solo si la denuncia involucra a personal de la principal o usuaria.");
+        }
         await update("route = $2, company_relation = $3, other_company = $4, status = $5", [
           route,
           companyRelation,
           otherCompany ?? null,
-          route === "dt" ? "follow_up" : c.status === "received" ? "in_review" : c.status,
+          route !== "internal" ? "follow_up" : c.status === "received" ? "in_review" : c.status,
         ]);
+        if (employerAccused) await update("offender_relation = 'employer'", []);
         await update("acknowledged_at = COALESCE(acknowledged_at, now())", []);
-        const label = route === "internal" ? "Investigación interna" : "Investigación a cargo de la Dirección del Trabajo";
+        const label =
+          route === "internal"
+            ? "Investigación interna"
+            : route === "dt"
+              ? "Investigación a cargo de la Dirección del Trabajo"
+              : "Investigación a cargo de la empresa principal o usuaria";
         await event(
           `Procedimiento definido: ${label}`,
-          [RELATION_LABEL[companyRelation] + (otherCompany ? ` (${otherCompany})` : ""), reason].filter(Boolean).join(". "),
+          [
+            RELATION_LABEL[companyRelation] + (otherCompany ? ` (${otherCompany})` : ""),
+            againstEmployer ? "La denuncia es contra el empleador o quien lo representa" : null,
+            reason,
+          ]
+            .filter(Boolean)
+            .join(". "),
           "decision",
         );
         summary =
           route === "internal"
             ? "Investigación interna definida. Avisa a la DT del inicio dentro de 3 días hábiles y asigna al investigador."
-            : "Se derivará a la DT. Registra la derivación dentro de 3 días hábiles; la empresa queda en seguimiento.";
+            : route === "dt"
+              ? "Se derivará a la DT. Registra la derivación dentro de 3 días hábiles; la empresa queda en seguimiento."
+              : "La investiga la empresa principal. Remítele la denuncia dentro de 3 días hábiles; la empresa queda en seguimiento.";
         break;
       }
       case "milestone": {
@@ -1232,6 +1290,13 @@ export async function applyCaseAction<A extends CaseAction>(
         if (!m) throw new HttpError(400, "Ese hito no corresponde a esta denuncia, aún no corresponde registrarlo o ya fue registrado.");
         if (role === "investigator" && m.owner !== "investigator") {
           throw new HttpError(403, "Este paso lo registra el gestor de denuncias.");
+        }
+        // Registrar las medidas cierra la denuncia: antes deben constar los hitos legales anteriores.
+        if (key === "measures_applied") {
+          const missing = pendingLegal(milestones, key);
+          if (missing.length) {
+            throw new HttpError(409, `Antes de cerrar registra los hitos legales pendientes: ${missing.map((x) => x.label).join(", ")}.`);
+          }
         }
         // «Sin pronunciamiento» solo cuando ya venció el plazo de 30 días hábiles de la DT.
         if (key === "dt_ruling" && result === "no_ruling" && m.dueAt && m.dueAt.getTime() > Date.now()) {

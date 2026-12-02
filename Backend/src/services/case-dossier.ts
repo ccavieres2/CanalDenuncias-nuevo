@@ -13,12 +13,29 @@ import type { Tenant } from "./tenants.js";
 
 const STATUS_LABEL: Record<string, string> = {
   received: "Recibida",
-  review: "En revisión",
+  in_review: "En revisión",
   investigating: "En investigación",
   resolution: "Por resolver",
   follow_up: "En seguimiento",
   closed: "Cerrada",
 };
+
+const ROUTE_LABEL: Record<string, string> = {
+  internal: "La empresa (investigación interna)",
+  dt: "Dirección del Trabajo",
+  principal: "La empresa principal o usuaria (art. 24 DS 21/2024)",
+};
+
+const OFFENDER_LABEL: Record<string, string> = {
+  employer: "El empleador o quien lo representa (art. 4 del Código del Trabajo)",
+  superior: "Una jefatura o superior",
+  peer: "Un compañero o compañera",
+  subordinate: "Una persona a su cargo",
+  third_party: "Un cliente, proveedor o usuario",
+  other_company: "Alguien de otra empresa",
+};
+
+const ONGOING_LABEL: Record<string, string> = { yes: "Sí", no: "No", unknown: "No lo sabe" };
 
 const FRAMEWORK_LABEL: Record<string, string> = {
   ley_karin: "Ley Karin (Ley 21.643)",
@@ -67,11 +84,11 @@ function render(tenant: Tenant, data: CaseView, generatedBy: string): Promise<Bu
   field("Categoría", c.category.name);
   field("Estado", STATUS_LABEL[c.status] ?? c.status);
   field("Recibida", fmtDateTime(c.receivedAt));
-  field("Investiga", c.route === "dt" ? "Dirección del Trabajo" : c.route === "internal" ? "La empresa (investigación interna)" : null);
+  field("Investiga", c.route ? ROUTE_LABEL[c.route] : null);
   field("Investigador asignado", c.investigator?.name);
   field("El denunciante pidió que investigue la DT", c.reporterRequestsDt ? "Sí" : null);
   field("Pidió protección urgente", c.urgentProtection ? "Sí" : null);
-  field("Medidas a la autoridad", c.authorityNotifiedAt ? `Aviso registrado el ${fmtDate(c.authorityNotifiedAt)}` : null);
+  field("Aviso a la autoridad", c.authorityNotifiedAt ? `Registrado el ${fmtDate(c.authorityNotifiedAt)}` : null);
 
   heading("2. Denunciante y persona afectada");
   if (c.reporter) {
@@ -93,8 +110,8 @@ function render(tenant: Tenant, data: CaseView, generatedBy: string): Promise<Bu
   field("Asunto", c.subject);
   field("Cuándo", c.occurredWhen?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3-$2-$1"));
   field("Dónde", c.occurredWhere);
-  field("Relación con la persona denunciada", c.offenderRelation);
-  field("Los hechos continúan", c.ongoing === null || c.ongoing === undefined ? null : c.ongoing ? "Sí" : "No");
+  field("Quién realizó la conducta", c.offenderRelation ? OFFENDER_LABEL[c.offenderRelation] : null);
+  field("Los hechos continúan", c.ongoing ? ONGOING_LABEL[c.ongoing] : null);
   field("Empresas involucradas", c.companyRelationLabel ? `${c.companyRelationLabel}${c.otherCompany ? ` (${c.otherCompany})` : ""}` : null);
   doc.moveDown(0.3);
   paragraph(c.description);
@@ -112,14 +129,26 @@ function render(tenant: Tenant, data: CaseView, generatedBy: string): Promise<Bu
 
   heading("6. Procedimiento y plazos");
   for (const m of c.deadlines) {
-    const state = m.done ? `Cumplido el ${fmtDate(m.doneAt)}` : m.dueAt ? `Pendiente · vence el ${fmtDate(m.dueAt)}` : "Pendiente";
+    // Nunca se muestra como cumplido algo sin fecha de registro: el expediente sirve de prueba ante la DT.
+    const state = m.done
+      ? m.doneAt
+        ? `Cumplido el ${fmtDate(m.doneAt)}`
+        : "Cumplido con el cierre"
+      : c.status === "closed"
+        ? m.optional
+          ? "No aplicó"
+          : "No registrado"
+        : m.dueAt
+          ? `Pendiente · vence el ${fmtDate(m.dueAt)}`
+          : "Pendiente";
     doc.font("Helvetica-Bold").text(m.label).font("Helvetica").fillColor("#4b5563").text(`${state} · ${m.basis}`);
     if (m.note) doc.text(m.note);
     doc.fillColor("#1f2937").moveDown(0.3);
   }
 
   heading("7. Trazabilidad");
-  for (const e of data.events) {
+  // Las notas internas son apuntes del equipo, no actuaciones del procedimiento: no van al expediente para la DT.
+  for (const e of data.events.filter((x) => x.kind !== "note")) {
     doc.font("Helvetica-Bold").text(`${fmtDateTime(e.occurred_at)} · ${e.action}`).font("Helvetica").fillColor("#4b5563").text(e.actor_label);
     if (e.detail) doc.text(e.detail);
     doc.fillColor("#1f2937").moveDown(0.3);
@@ -192,7 +221,7 @@ export async function buildDtPackage(tenant: Tenant, userId: string, role: CaseR
     "",
     "DATOS PARA EL FORMULARIO",
     `  Fecha de recepción de la denuncia: ${fmtDate(c.receivedAt)}`,
-    `  Investiga: ${c.route === "dt" ? "Dirección del Trabajo (derivación)" : c.route === "internal" ? "La empresa (investigación interna)" : "por definir"}`,
+    `  Investiga: ${c.route ? ROUTE_LABEL[c.route] : "por definir"}`,
     ...(done("investigation") ? [`  Término de la investigación: ${fmtDate(done("investigation"))}`] : []),
     ...(c.proposal ? [`  Conclusión: ${c.proposal}`] : []),
     "  Medidas de resguardo: ver la sección «Trazabilidad» del expediente.",

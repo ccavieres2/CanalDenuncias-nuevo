@@ -324,9 +324,21 @@ excluyen sábados, domingos y feriados (DS 21/2024), contados según la fecha en
 | Derivación a la DT (si investiga la DT) | 3 días hábiles |
 | Informe de la investigación de la DT | 30 días hábiles desde la derivación |
 | Aplicar medidas y sanciones e informar a las partes (cierra la denuncia) | 15 días corridos |
-| Subcontratación: informar a la otra empresa (principal, contratista o usuaria) | 3 días hábiles |
+| Subcontratación: informar a la contratista (si investigamos como principal) | 3 días hábiles |
+| Subcontratación, somos la contratista: remitir a la empresa principal o usuaria, que investiga (art. 24) | 3 días hábiles |
+| Conclusiones de la principal → aplicar medidas al personal propio | 15 días corridos |
 
 - Una denuncia Ley Karin no se puede desestimar. Tras aprobar el informe queda **En seguimiento** hasta aplicar medidas.
+- **Quién investiga** (acción «Definir procedimiento»): la empresa, la DT o la empresa principal. La DT es obligatoria si
+  el denunciante lo pide o si la denuncia es contra el empleador o quien lo representa (art. 4 CT; art. 12 DS 21): el
+  denunciante lo indica en el formulario («el dueño, un gerente…») o el gestor lo marca. Si involucra a personal de la
+  principal o usuaria y la empresa es la contratista, investiga siempre la principal (art. 24 DS 21).
+- **Sin control de admisibilidad** (art. 12 DS 21): una denuncia se puede sacar de Ley Karin por reclasificación solo
+  antes de definir quién investiga, queda marcada (`left_karin_at`) y desde entonces no se puede desestimar.
+- **El cierre exige los hitos legales**: «Aplicar medidas» (cierre de Ley Karin) y la aprobación del comité (otras
+  leyes) se bloquean mientras falte un hito legal (medidas de resguardo, derivación a la mutual, avisos a la DT, reporte
+  a la Agencia…). Al cerrar, lo que no se registró queda «No registrado», nunca como cumplido, en la ficha y en el
+  expediente. El expediente para la DT no incluye las notas internas.
 - Los hitos se registran en orden: no se registra el pronunciamiento sin el envío del informe, ni las medidas sin el
   pronunciamiento (o sin «venció el plazo», que solo se acepta después de los 30 días hábiles).
 - **Identificación obligatoria**: las denuncias Ley Karin no pueden ser anónimas (Ord. DT N° 497/21). La persona

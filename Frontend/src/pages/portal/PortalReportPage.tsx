@@ -23,6 +23,10 @@ type Involved = { name: string; relation: (typeof INVOLVED_RELATIONS)[number] };
 
 /** Ley Karin: quién realizó la conducta respecto de la persona afectada. */
 const OFFENDER_OPTIONS = [
+  {
+    value: "employer",
+    label: "El dueño, un gerente o quien representa a la empresa",
+  },
   { value: "superior", label: "Una jefatura o superior" },
   { value: "peer", label: "Un compañero o compañera" },
   { value: "subordinate", label: "Una persona a su cargo" },
@@ -715,22 +719,31 @@ export function PortalReportPage() {
                     del Trabajo. La empresa igual debe protegerte con medidas de
                     resguardo desde ya.
                   </p>
-                  <div className="mt-3 grid gap-2">
-                    <Choice
-                      name="investigator"
-                      checked={investigator === "company"}
-                      onSelect={() => setInvestigator("company")}
-                      title="La empresa"
-                      text="Investigación interna en máximo 30 días hábiles. Su informe lo revisa la Dirección del Trabajo."
-                    />
-                    <Choice
-                      name="investigator"
-                      checked={investigator === "dt"}
-                      onSelect={() => setInvestigator("dt")}
-                      title="La Dirección del Trabajo"
-                      text="La empresa deriva tu denuncia a la DT dentro de 3 días hábiles."
-                    />
-                  </div>
+                  {offender === "employer" ? (
+                    <p className="mt-3 rounded-lg bg-white px-3.5 py-3 text-sm text-gray-700 ring-1 ring-violet-600/15 ring-inset">
+                      Como la denuncia es contra quien representa a la empresa,
+                      por ley la investiga la{" "}
+                      <strong>Dirección del Trabajo</strong>: la empresa se la
+                      derivará dentro de 3 días hábiles.
+                    </p>
+                  ) : (
+                    <div className="mt-3 grid gap-2">
+                      <Choice
+                        name="investigator"
+                        checked={investigator === "company"}
+                        onSelect={() => setInvestigator("company")}
+                        title="La empresa"
+                        text="Investigación interna en máximo 30 días hábiles. Su informe lo revisa la Dirección del Trabajo."
+                      />
+                      <Choice
+                        name="investigator"
+                        checked={investigator === "dt"}
+                        onSelect={() => setInvestigator("dt")}
+                        title="La Dirección del Trabajo"
+                        text="La empresa deriva tu denuncia a la DT dentro de 3 días hábiles."
+                      />
+                    </div>
+                  )}
                   <p className="mt-3 text-xs text-gray-500">
                     También puedes denunciar directamente ante la DT en{" "}
                     <a

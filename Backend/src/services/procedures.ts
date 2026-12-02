@@ -44,7 +44,11 @@ const AUTHORITY_RESPONSE: Partial<Record<Origin, string>> = {
   prosecutor: "Responder al requerimiento del Ministerio Público",
   other_authority: "Responder a la autoridad",
 };
-export type Route = "internal" | "dt";
+/**
+ * Quién investiga una denuncia de Ley Karin: la empresa, la DT o, si involucra a personas de distintas empresas y
+ * esta es la contratista, la empresa principal o usuaria (art. 24 DS 21/2024).
+ */
+export type Route = "internal" | "dt" | "principal";
 export type CompanyRelation = "same" | "contractor" | "principal" | "third_party";
 
 export interface ProcedureCase {
@@ -54,6 +58,8 @@ export interface ProcedureCase {
   route: Route | null;
   company_relation: CompanyRelation | null;
   reporter_requests_dt: boolean;
+  /** Ley Karin: quién realizó la conducta («employer» = el empleador o quien lo representa, art. 4 CT). */
+  offender_relation?: string | null;
   acknowledged_at: Date | null;
   measures_at: Date | null;
   authority_notified_at: Date | null;
@@ -146,7 +152,7 @@ export const RELATION_LABEL: Record<CompanyRelation, string> = {
 
 type Records = Map<string, MilestoneRecord>;
 
-function base(key: string, label: string, detail: string, basis: string, dueAt: Date | null, records: Records, closed: boolean) {
+function base(key: string, label: string, detail: string, basis: string, dueAt: Date | null, records: Records, closesWithCase: boolean) {
   const r = records.get(key);
   return {
     key,
@@ -154,7 +160,9 @@ function base(key: string, label: string, detail: string, basis: string, dueAt: 
     detail,
     basis,
     dueAt,
-    done: closed || !!r,
+    // Al cerrar, solo se dan por cumplidos los hitos que el cierre mismo cumple (respuesta y cierre). Los demás
+    // quedan como estén: el expediente no debe mostrar como hecho algo que nunca se registró.
+    done: !!r || closesWithCase,
     doneAt: r?.done_at ?? null,
     result: r?.result ?? null,
     note: r?.detail ?? null,
@@ -170,7 +178,6 @@ function base(key: string, label: string, detail: string, basis: string, dueAt: 
 }
 
 function karin(c: ProcedureCase, records: Records): Milestone[] {
-  const closed = c.status === "closed";
   const recv = c.received_at;
   const fromDt = c.origin === "dt";
   // «Inmediato»: se exige el mismo día en que se recibe (o notifica) la denuncia.
@@ -182,12 +189,12 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
       "measures",
       "Medidas de resguardo",
       fromDt ? "Inmediatas al ser notificada por la DT" : "Inmediatas al recibir la denuncia",
-      "Art. 211-B Código del Trabajo",
+      "Art. 211-B bis Código del Trabajo; art. 13 DS 21/2024",
       today,
       records,
-      closed,
+      false,
     ),
-    done: closed || c.measures_at !== null,
+    done: c.measures_at !== null,
     doneAt: c.measures_at,
     registrable: false,
   });
@@ -196,13 +203,14 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
       "oal_referral",
       "Derivación al organismo administrador (Ley 16.744)",
       "Inmediata: atención psicológica temprana para la persona afectada",
-      "Art. 211-B Código del Trabajo",
+      "Art. 211-B bis Código del Trabajo; art. 13 DS 21/2024",
       today,
       records,
-      closed,
+      false,
     ),
   );
-  if (c.company_relation === "contractor" || c.company_relation === "principal") {
+  // Si investiga la principal, el aviso a ella es la remisión de la denuncia (más abajo, en su vía).
+  if ((c.company_relation === "contractor" || c.company_relation === "principal") && c.route !== "principal") {
     out.push(
       base(
         "other_employer_notice",
@@ -211,7 +219,7 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
         "DS 21/2024 (régimen de subcontratación)",
         addBusinessDays(recv, 3),
         records,
-        closed,
+        false,
       ),
     );
   }
@@ -220,12 +228,16 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
     out.push({
       ...base(
         "route_decision",
-        c.reporter_requests_dt ? "Derivar a la DT (lo pidió el denunciante)" : "Decidir quién investiga: la empresa o la DT",
+        c.offender_relation === "employer"
+          ? "Derivar a la DT (la denuncia es contra el empleador o quien lo representa)"
+          : c.reporter_requests_dt
+            ? "Derivar a la DT (lo pidió el denunciante)"
+            : "Decidir quién investiga: la empresa, la DT o la empresa principal",
         "3 días hábiles desde la recepción",
-        "Art. 211-C Código del Trabajo",
+        "Art. 211-C Código del Trabajo; arts. 12 y 24 DS 21/2024",
         addBusinessDays(recv, 3),
         records,
-        closed,
+        false,
       ),
       registrable: false,
     });
@@ -240,7 +252,7 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
         "Art. 12 DS 21/2024",
         addBusinessDays(recv, 3),
         records,
-        closed,
+        false,
       ),
     );
     out.push({
@@ -251,9 +263,9 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
         "Art. 211-C Código del Trabajo; DS 21/2024",
         addBusinessDays(recv, 30),
         records,
-        closed,
+        false,
       ),
-      done: closed || c.report_approved_at !== null,
+      done: c.report_approved_at !== null,
       doneAt: c.report_approved_at,
       registrable: false,
     });
@@ -265,7 +277,7 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
         "DS 21/2024",
         c.report_approved_at ? addBusinessDays(c.report_approved_at, 2) : null,
         records,
-        closed,
+        false,
       ),
       // Se envía una vez aprobado el informe final.
       registrable: c.report_approved_at !== null,
@@ -279,7 +291,7 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
         "Art. 211-C Código del Trabajo",
         sent ? addBusinessDays(sent, 30) : null,
         records,
-        closed,
+        false,
       ),
       external: true,
       registrable: sent !== null,
@@ -290,13 +302,55 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
         "measures_applied",
         "Aplicar medidas y sanciones e informar a denunciante y denunciado",
         "15 días corridos desde el pronunciamiento de la DT (o desde que venció su plazo)",
-        "Art. 211-C Código del Trabajo; DS 21/2024",
+        "Art. 211-E Código del Trabajo; art. 19 DS 21/2024",
         ruling ? addCalendarDays(ruling, 15) : null,
         records,
-        closed,
+        false,
       ),
       // Primero se registra el pronunciamiento (o que venció el plazo sin él).
       registrable: records.has("dt_ruling"),
+    });
+  }
+
+  if (c.route === "principal") {
+    // Esta empresa es la contratista: la principal o usuaria investiga y cada empleador sanciona a los suyos.
+    out.push(
+      base(
+        "principal_referral",
+        "Remitir la denuncia a la empresa principal o usuaria para que investigue",
+        "3 días hábiles desde la recepción",
+        "Art. 24 DS 21/2024",
+        addBusinessDays(recv, 3),
+        records,
+        false,
+      ),
+    );
+    const sent = records.get("principal_referral")?.done_at ?? null;
+    out.push({
+      ...base(
+        "principal_result",
+        "Conclusiones de la investigación de la empresa principal",
+        "La principal investiga en 30 días hábiles; su informe pasa por la DT",
+        "Arts. 17 a 19 y 24 DS 21/2024",
+        sent ? addBusinessDays(sent, 30) : null,
+        records,
+        false,
+      ),
+      external: true,
+      registrable: sent !== null,
+    });
+    const result = records.get("principal_result")?.done_at ?? null;
+    out.push({
+      ...base(
+        "measures_applied",
+        "Aplicar medidas y sanciones a las personas de esta empresa e informar a denunciante y denunciado",
+        "15 días corridos desde que se conocen las conclusiones",
+        "Art. 211-E Código del Trabajo; arts. 19 y 24 DS 21/2024",
+        result ? addCalendarDays(result, 15) : null,
+        records,
+        false,
+      ),
+      registrable: result !== null,
     });
   }
 
@@ -310,7 +364,7 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
           "Art. 211-C Código del Trabajo; DS 21/2024",
           addBusinessDays(recv, 3),
           records,
-          closed,
+          false,
         ),
       );
     }
@@ -323,7 +377,7 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
         "DS 21/2024",
         start ? addBusinessDays(start, 30) : null,
         records,
-        closed,
+        false,
       ),
       external: true,
       registrable: start !== null,
@@ -334,10 +388,10 @@ function karin(c: ProcedureCase, records: Records): Milestone[] {
         "measures_applied",
         "Aplicar medidas y sanciones e informar a denunciante y denunciado",
         "15 días corridos desde que se recibe el informe de la DT",
-        "Art. 211-C Código del Trabajo",
+        "Art. 211-E Código del Trabajo; art. 19 DS 21/2024",
         result ? addCalendarDays(result, 15) : null,
         records,
-        closed,
+        false,
       ),
       registrable: result !== null,
     });
@@ -357,7 +411,7 @@ function authorityResponse(c: ProcedureCase, records: Records): Milestone[] {
       "Requerimiento de la autoridad",
       addCalendarDays(c.external_due_at, 0),
       records,
-      c.status === "closed",
+      false,
     ),
   ];
 }
@@ -388,9 +442,9 @@ function isoMilestones(c: ProcedureCase, records: Records, flow: CaseFlow): Mile
         basis,
         addDays(c.received_at, ackDays, dayKind),
         records,
-        closed,
+        false,
       ),
-      done: closed || c.acknowledged_at !== null,
+      done: c.acknowledged_at !== null,
       doneAt: c.acknowledged_at,
       ...reference,
     },
@@ -403,7 +457,6 @@ function isoMilestones(c: ProcedureCase, records: Records, flow: CaseFlow): Mile
 
 /** Pasos propios del flujo de la empresa y tareas que el gestor agregó a este caso. */
 function companyMilestones(c: ProcedureCase, records: Records, flow: CaseFlow): Milestone[] {
-  const closed = c.status === "closed";
   const steps: Milestone[] = flow.config.steps.map((st) => ({
     ...base(
       `step:${st.key}`,
@@ -412,7 +465,7 @@ function companyMilestones(c: ProcedureCase, records: Records, flow: CaseFlow): 
       `Flujo de la empresa (versión ${flow.version})`,
       st.days === null ? null : addDays(c.received_at, st.days, st.dayKind),
       records,
-      closed,
+      false,
     ),
     legal: false,
     optional: !st.required,
@@ -421,7 +474,7 @@ function companyMilestones(c: ProcedureCase, records: Records, flow: CaseFlow): 
     owner: st.owner,
   }));
   const tasks: Milestone[] = flow.tasks.map((t) => ({
-    ...base(`task:${t.id}`, t.title, t.detail ?? "Tarea agregada por el gestor", "Tarea de este caso", t.due_at, records, closed),
+    ...base(`task:${t.id}`, t.title, t.detail ?? "Tarea agregada por el gestor", "Tarea de este caso", t.due_at, records, false),
     legal: false,
     source: "task",
     owner: t.assignee,
@@ -457,7 +510,6 @@ export function procedureFor(
 }
 
 function frameworkMilestones(framework: LegalFramework, c: ProcedureCase, records: Records, flow: CaseFlow): Milestone[] {
-  const closed = c.status === "closed";
   const iso = isoMilestones(c, records, flow);
   const withReporter = iso.length === 2;
   const ack = withReporter ? iso[0] : undefined;
@@ -476,9 +528,9 @@ function frameworkMilestones(framework: LegalFramework, c: ProcedureCase, record
           "Ley 20.393, modificada por Ley 21.595",
           null,
           records,
-          closed,
+          false,
         ),
-        done: closed || c.authority_notified_at !== null || records.has("prosecutor"),
+        done: c.authority_notified_at !== null || records.has("prosecutor"),
         optional: true,
       },
       ...own,
@@ -498,7 +550,7 @@ function frameworkMilestones(framework: LegalFramework, c: ProcedureCase, record
           "Ley 21.719, art. 14 sexies",
           new Date(c.received_at.getTime() + 72 * 3_600_000),
           records,
-          closed,
+          false,
         ),
         legal: false,
       },
@@ -512,7 +564,7 @@ function frameworkMilestones(framework: LegalFramework, c: ProcedureCase, record
           "Ley 21.719, art. 14 sexies",
           new Date(assessment.done_at.getTime() + 72 * 3_600_000),
           records,
-          closed,
+          false,
         ),
       });
       out.push({
@@ -523,7 +575,7 @@ function frameworkMilestones(framework: LegalFramework, c: ProcedureCase, record
           "Ley 21.719, art. 14 sexies",
           null,
           records,
-          closed,
+          false,
         ),
         optional: true,
       });

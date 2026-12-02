@@ -19,7 +19,7 @@ export type CaseOrigin =
   | "other_authority";
 export type OriginChannel =
   "verbal" | "letter" | "email" | "phone" | "intermediary";
-export type KarinRoute = "internal" | "dt";
+export type KarinRoute = "internal" | "dt" | "principal";
 export type CompanyRelation =
   "same" | "contractor" | "principal" | "third_party";
 export type CaseRole = Exclude<TenantRole, "client_admin">;
@@ -202,12 +202,19 @@ export const CHANNEL_LABEL: Record<OriginChannel, string> = {
 export const ROUTE_LABEL: Record<KarinRoute, string> = {
   internal: "Investigación interna",
   dt: "Investiga la Dirección del Trabajo",
+  principal: "Investiga la empresa principal o usuaria",
 };
 
 export type OffenderRelation =
-  "superior" | "peer" | "subordinate" | "third_party" | "other_company";
+  | "employer"
+  | "superior"
+  | "peer"
+  | "subordinate"
+  | "third_party"
+  | "other_company";
 
 export const OFFENDER_LABEL: Record<OffenderRelation, string> = {
+  employer: "El empleador o quien lo representa (gerencia, administración)",
   superior: "Una jefatura o superior",
   peer: "Un compañero o compañera",
   subordinate: "Una persona a su cargo",
@@ -239,7 +246,7 @@ export const RELATION_OPTIONS: {
   {
     value: "principal",
     label: "Involucra a la empresa principal o usuaria",
-    hint: "Somos contratista o de servicios transitorios: hay que informar a la principal o usuaria dentro de 3 días hábiles.",
+    hint: "Somos contratista o de servicios transitorios: la investiga siempre la principal o usuaria (art. 24 DS 21/2024). Hay que remitírsela dentro de 3 días hábiles.",
   },
   {
     value: "third_party",

@@ -35,6 +35,10 @@ const MILESTONE_HINT: Record<string, string> = {
     "A quién de la otra empresa se informó y por qué medio.",
   dt_start_notice:
     "N° de ticket del «Aviso de inicio de investigación» en el portal de la DT.",
+  principal_referral:
+    "A quién de la empresa principal se remitió y por qué medio (deja el comprobante).",
+  principal_result:
+    "Conclusiones y sanciones propuestas por la principal para el personal de esta empresa.",
   dt_referral:
     "N° de ticket de la «Derivación de denuncia» en el portal de la DT.",
   dt_report:
@@ -91,7 +95,11 @@ export function CaseActionDialog({
     reporterMessage: DEFAULT_REPORTER_MESSAGE,
     investigatorId: "",
     categoryId: "",
-    route: detail.reporterRequestsDt ? "dt" : (detail.route ?? ""),
+    route:
+      detail.reporterRequestsDt || detail.offenderRelation === "employer"
+        ? "dt"
+        : (detail.route ?? ""),
+    employerAccused: "",
     // Si la persona indicó que fue alguien de otra empresa o un tercero, se propone esa relación.
     companyRelation:
       detail.companyRelation ??
@@ -160,6 +168,7 @@ export function CaseActionDialog({
           companyRelation: form.companyRelation,
           otherCompany: form.otherCompany,
           reason: form.reason,
+          employerAccused: form.employerAccused === "1",
         };
       case "add_task":
         return {
@@ -499,9 +508,23 @@ export function CaseActionDialog({
                     title: "La Dirección del Trabajo",
                     text: "Derivar la denuncia con sus antecedentes en 3 días hábiles. La empresa aplica las medidas que resulten.",
                   },
+                  {
+                    value: "principal",
+                    title: "La empresa principal o usuaria",
+                    text: "Si involucra a personal de la principal y somos la contratista: remitírsela en 3 días hábiles. Aplicamos las sanciones a nuestro personal.",
+                  },
                 ].map((o) => {
+                  // La DT es obligatoria si lo pidió el denunciante o si la denuncia es contra el empleador (art. 12 DS 21).
+                  const mustDt =
+                    detail.reporterRequestsDt ||
+                    detail.offenderRelation === "employer" ||
+                    form.employerAccused === "1";
                   const disabled =
-                    o.value === "internal" && detail.reporterRequestsDt;
+                    (mustDt && o.value !== "dt") ||
+                    (o.value === "principal" &&
+                      form.companyRelation !== "principal") ||
+                    (o.value === "internal" &&
+                      form.companyRelation === "principal");
                   return (
                     <label
                       key={o.value}
@@ -536,6 +559,33 @@ export function CaseActionDialog({
                   El denunciante pidió que investigue la DT: la ley obliga a
                   derivarla.
                 </p>
+              )}
+              {detail.offenderRelation === "employer" ? (
+                <p className="mt-2 text-sm text-amber-700">
+                  La denuncia es contra el empleador o quien lo representa: la
+                  ley obliga a derivarla a la DT.
+                </p>
+              ) : (
+                <label className="mt-3 flex cursor-pointer items-start gap-3 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={form.employerAccused === "1"}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      setForm((f) => ({
+                        ...f,
+                        employerAccused: on ? "1" : "",
+                        route: on ? "dt" : f.route,
+                      }));
+                    }}
+                    className="mt-0.5 size-4 accent-[var(--color-highlight)]"
+                  />
+                  <span>
+                    La persona denunciada es el empleador o lo representa
+                    (dueño, gerente, administrador: art. 4 del Código del
+                    Trabajo). En ese caso siempre investiga la DT.
+                  </span>
+                </label>
               )}
             </fieldset>
             <fieldset>

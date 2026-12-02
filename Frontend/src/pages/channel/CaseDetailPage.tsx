@@ -311,7 +311,10 @@ export function CaseDetailPage() {
   const stages = STATUS_ORDER.filter(
     (s) =>
       (s !== "follow_up" || karin || c.status === "follow_up") &&
-      !(c.route === "dt" && (s === "investigating" || s === "resolution")) &&
+      !(
+        (c.route === "dt" || c.route === "principal") &&
+        (s === "investigating" || s === "resolution")
+      ) &&
       !(c.origin === "dt" && s === "in_review"),
   );
   const canMessage = c.actions.includes("message");
@@ -808,6 +811,7 @@ export function CaseDetailPage() {
 
           <ProcedurePanel
             milestones={c.deadlines}
+            closed={c.status === "closed"}
             framework={c.category.framework}
             flowVersion={c.flowVersion}
             onRegister={(key) =>
@@ -878,6 +882,7 @@ const DT_SEND_KEYS = ["dt_start_notice", "dt_report", "dt_referral"];
 
 function ProcedurePanel({
   milestones,
+  closed,
   framework,
   flowVersion,
   onRegister,
@@ -886,6 +891,8 @@ function ProcedurePanel({
   dt,
 }: {
   milestones: Milestone[];
+  /** Denuncia cerrada: lo que no se registró queda como «No registrado», nunca como vencido ni cumplido. */
+  closed: boolean;
   framework: string;
   flowVersion: number | null;
   onRegister: (key: string) => void;
@@ -923,7 +930,7 @@ function ProcedurePanel({
     >
       <ol className="space-y-5">
         {milestones.map((m) => {
-          const late = !m.done && !!m.dueAt && isOverdue(m.dueAt);
+          const late = !closed && !m.done && !!m.dueAt && isOverdue(m.dueAt);
           const waiting = !m.done && !m.dueAt;
           return (
             <li key={m.key} className="flex gap-3">
@@ -985,9 +992,13 @@ function ProcedurePanel({
                     ? m.doneAt
                       ? `Cumplido el ${formatDate(m.doneAt)}`
                       : "Cumplido"
-                    : m.dueAt
-                      ? `${late ? "Venció" : "Vence"} el ${formatDate(m.dueAt)} · ${m.detail}`
-                      : m.detail}
+                    : closed
+                      ? m.optional
+                        ? "No aplicó"
+                        : "No registrado antes del cierre"
+                      : m.dueAt
+                        ? `${late ? "Venció" : "Vence"} el ${formatDate(m.dueAt)} · ${m.detail}`
+                        : m.detail}
                 </p>
                 {m.result && (
                   <p className="mt-1 text-xs font-medium text-gray-700">
