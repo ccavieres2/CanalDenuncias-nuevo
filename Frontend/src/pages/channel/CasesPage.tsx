@@ -244,17 +244,18 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
           />
         ) : (
           <>
-            <div className="relative hidden overflow-x-auto md:block">
+            {/* Los cortes dependen del ancho real de la tabla (container query), no de la pantalla: así se adapta con el menú lateral abierto o cerrado. */}
+            <div className="@container relative hidden overflow-x-auto md:block">
               <table className="min-w-full">
                 <thead className="border-b border-line-soft bg-gray-50/70">
                   <tr>
                     <th className={th}>Denuncia</th>
                     <th className={th}>Categoría</th>
                     <th className={th}>Estado y plazo</th>
-                    <th className={`${th} hidden 2xl:table-cell`}>
+                    <th className={`${th} hidden @7xl:table-cell`}>
                       Investigador
                     </th>
-                    <th className={`${th} hidden 2xl:table-cell`}>Recibida</th>
+                    <th className={`${th} hidden @7xl:table-cell`}>Recibida</th>
                     {rowAction && (
                       <th className={th}>
                         {canAssign ? "Siguiente paso" : "Acción"}
@@ -310,12 +311,12 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
                           </span>
                         </td>
                         <td
-                          className={`${td} hidden text-gray-600 2xl:table-cell`}
+                          className={`${td} hidden text-gray-600 @7xl:table-cell`}
                         >
                           {c.investigator?.name ?? "Sin asignar"}
                         </td>
                         <td
-                          className={`${td} hidden text-gray-500 2xl:table-cell`}
+                          className={`${td} hidden text-gray-500 @7xl:table-cell`}
                         >
                           {formatDate(c.receivedAt)}
                         </td>
@@ -324,7 +325,7 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
                             {act && (
                               <span className="flex items-center gap-3">
                                 {canAssign && (
-                                  <span className="hidden text-gray-600 xl:inline">
+                                  <span className="hidden text-gray-600 @7xl:inline">
                                     {nextStep(c)}
                                   </span>
                                 )}
@@ -335,7 +336,7 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
                                   className={buttonClass("primary", "h-9 px-3")}
                                 >
                                   <Icon name={act.icon} />
-                                  <span className="hidden xl:inline">
+                                  <span className="hidden @5xl:inline">
                                     {act.label}
                                   </span>
                                 </button>
