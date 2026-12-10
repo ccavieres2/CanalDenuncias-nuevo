@@ -250,8 +250,7 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
                   <tr>
                     <th className={th}>Denuncia</th>
                     <th className={th}>Categoría</th>
-                    <th className={th}>Estado</th>
-                    <th className={th}>Plazo</th>
+                    <th className={th}>Estado y plazo</th>
                     <th className={`${th} hidden 2xl:table-cell`}>
                       Investigador
                     </th>
@@ -275,7 +274,7 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
                         key={c.id}
                         className="group transition hover:bg-gray-50/70"
                       >
-                        <td className={`${td} min-w-64 whitespace-normal`}>
+                        <td className={`${td} min-w-52 whitespace-normal`}>
                           <Link
                             to={`${basePath}/cases/${c.id}`}
                             className="block"
@@ -293,7 +292,7 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
                             </span>
                           </Link>
                         </td>
-                        <td className={`${td} min-w-44 whitespace-normal`}>
+                        <td className={`${td} min-w-36 whitespace-normal`}>
                           <span className="block text-gray-900">
                             {c.category.name}
                           </span>
@@ -301,13 +300,14 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
                             {FRAMEWORKS[c.category.framework].label}
                           </span>
                         </td>
+                        {/* Estado y plazo juntos: así la tabla cabe en un notebook sin desplazarse. */}
                         <td className={td}>
                           <Badge {...STATUS[c.status]} />
-                        </td>
-                        <td
-                          className={`${td} font-medium ${DUE_STYLES[due.tone]}`}
-                        >
-                          {due.label}
+                          <span
+                            className={`mt-1.5 block text-xs font-medium ${DUE_STYLES[due.tone]}`}
+                          >
+                            {due.label}
+                          </span>
                         </td>
                         <td
                           className={`${td} hidden text-gray-600 2xl:table-cell`}
@@ -330,10 +330,14 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
                                 )}
                                 <button
                                   onClick={act.run}
+                                  title={act.label}
+                                  aria-label={act.label}
                                   className={buttonClass("primary", "h-9 px-3")}
                                 >
                                   <Icon name={act.icon} />
-                                  {act.label}
+                                  <span className="hidden xl:inline">
+                                    {act.label}
+                                  </span>
                                 </button>
                               </span>
                             )}
