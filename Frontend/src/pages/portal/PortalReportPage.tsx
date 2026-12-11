@@ -1233,8 +1233,18 @@ export function PortalReportPage() {
                   className="mt-0.5 size-5 shrink-0 accent-[var(--color-highlight)]"
                 />
                 <span className="text-[15px] text-gray-800">
-                  Leí el aviso de privacidad y declaro que mi denuncia es de
-                  buena fe.
+                  Declaro que la información entregada es veraz según mi
+                  conocimiento y acepto el aviso de privacidad y los{" "}
+                  {/* Se abre en otra pestaña para no perder lo escrito en el formulario. */}
+                  <a
+                    href={`${basePath}/terminos`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-highlight-text underline"
+                  >
+                    términos y condiciones
+                  </a>{" "}
+                  del canal.
                 </span>
               </label>
               <FieldError error={fields.privacyAccepted} />

@@ -280,7 +280,8 @@ Cada empresa tiene su portal público en `/{slug}/denuncias` (sin cuenta). Las d
 empresa (`tenant_<slug>`), con numeración propia.
 
 1. **Denuncia** (`/{slug}/denuncias/nueva`): categoría, relato, cuándo/dónde, personas involucradas, anónima o
-   identificada, y aceptación del aviso de privacidad (Ley 21.719). Al enviar se entrega una **clave de seguimiento**
+   identificada, y aceptación del aviso de privacidad y de los **términos y condiciones** del canal
+   (página pública en `/{slug}/denuncias/terminos`, enlazada también en el pie del portal). Al enviar se entrega una **clave de seguimiento**
    de 16 caracteres; en la base solo queda su hash SHA-256, por lo que no se puede recuperar. No se guarda la IP.
    - La categoría se elige con un **buscador** (sin tildes y con sinónimos: «sueldo» → Derechos laborales, «coima» →
      cohecho). Las categorías con `asks_detail` («Otro») exigen contar en pocas palabras de qué se trata (`topic_detail`).

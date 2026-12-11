@@ -11,6 +11,7 @@ import { TeamPage } from "./pages/TeamPage";
 import { TenantCreatePage } from "./pages/TenantCreatePage";
 import { TenantDetailPage } from "./pages/TenantDetailPage";
 import { PlansPage } from "./pages/PlansPage";
+import { PortalTermsPage } from "./pages/portal/PortalTermsPage";
 import { UsagePage } from "./pages/UsagePage";
 import { TenantLoginPage } from "./pages/TenantLoginPage";
 import { TenantsListPage } from "./pages/TenantsListPage";
@@ -69,6 +70,7 @@ function App() {
           <Route index element={<PortalHomePage />} />
           <Route path="nueva" element={<PortalReportPage />} />
           <Route path="seguimiento" element={<PortalTrackPage />} />
+          <Route path="terminos" element={<PortalTermsPage />} />
         </Route>
         <Route path="/:slug" element={<ChannelLayout />}>
           <Route index element={<ChannelHomePage />} />

@@ -69,7 +69,12 @@ export function PortalLayout() {
 
       <footer className="border-t border-line bg-white">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-gray-500 sm:flex-row sm:px-6">
-          <p>No registramos tu dirección IP ni datos de tu dispositivo.</p>
+          <p className="text-center sm:text-left">
+            No registramos tu dirección IP ni datos de tu dispositivo ·{" "}
+            <Link to={`/${slug}/denuncias/terminos`} className="underline hover:text-gray-800">
+              Términos y condiciones
+            </Link>
+          </p>
           <span className="flex items-center gap-2">
             Canal operado con <BrandLogo tone="light" className="h-4" />
           </span>
