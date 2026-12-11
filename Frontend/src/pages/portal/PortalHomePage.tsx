@@ -30,7 +30,8 @@ export function PortalHomePage() {
     <div className="space-y-10">
       <section className="max-w-3xl">
         <h1 className="text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl">{data.portal.title}</h1>
-        <p className="mt-4 text-base leading-relaxed text-gray-600 sm:text-lg">{data.portal.welcome}</p>
+        <h2 className="mt-5 text-lg font-semibold text-gray-900 sm:text-xl">Alcance</h2>
+        <p className="mt-2 text-base leading-relaxed text-gray-600 sm:text-lg">{data.portal.welcome}</p>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
