@@ -75,7 +75,8 @@ export type AuditAction =
   | "flow.updated"
   | "case.registered"
   | "cases.demo_loaded"
-  | "cases.demo_cleared";
+  | "cases.demo_cleared"
+  | "cases.retention_anonymized";
 
 export interface AuditInput {
   action: AuditAction;
@@ -86,6 +87,26 @@ export interface AuditInput {
   metadata?: Record<string, unknown>;
   /** Por defecto es el usuario autenticado del request (req.actor). */
   actor?: { id: string | null; email: string | null; role?: string | null };
+}
+
+/** Evento de un proceso automático (sin request ni persona): se registra como «sistema», sin IP. */
+export async function auditSystem(input: Omit<AuditInput, "actor">): Promise<void> {
+  try {
+    await globalPool.query(
+      `INSERT INTO audit_events (actor_id, actor_email, actor_role, action, target_type, target_id, target_label, tenant_slug, metadata)
+       VALUES (NULL, 'sistema', NULL, $1, $2, $3, $4, $5, $6)`,
+      [
+        input.action,
+        input.targetType ?? null,
+        input.targetId ?? null,
+        input.targetLabel ?? null,
+        input.tenantSlug ?? null,
+        input.metadata ?? {},
+      ],
+    );
+  } catch (err) {
+    console.error("[auditoría] No se pudo registrar el evento", input.action, err);
+  }
 }
 
 export interface AuditEvent {

@@ -75,6 +75,7 @@ export const AUDIT_ACTIONS: Record<string, { label: string; tone: AuditTone }> =
   "case.registered": { label: "Registró una denuncia recibida por otra vía", tone: "neutral" },
   "cases.demo_loaded": { label: "Cargó denuncias de ejemplo", tone: "neutral" },
   "cases.demo_cleared": { label: "Quitó las denuncias de ejemplo", tone: "neutral" },
+  "cases.retention_anonymized": { label: "Anonimizó denuncias por plazo de conservación", tone: "neutral" },
 };
 
 /** Filtros de la auditoría dentro de una empresa. */

@@ -220,6 +220,13 @@ producción no. `X-Powered-By` y la versión de nginx no se exponen.
   indicada en `DB_SSL_CA_FILE` (en RDS, el bundle de Amazon), incluido el nombre del servidor
   (`Backend/src/db/pool.ts`). Desactivarlo exige `DB_SSL_VERIFY=false` explícito y deja una advertencia en el
   registro. *Verificado.*
+- **Plazo de conservación:** cada 24 horas el backend anonimiza las denuncias cerradas hace más de
+  `retentionMonths` (Ajustes de la empresa, 60 meses por defecto; `services/retention.ts`). Borra relato, asunto,
+  datos del denunciante y de la persona afectada, involucrados, mensajes, archivos (también en S3) y el detalle
+  escrito de la bitácora, hitos y tareas. Deja el registro estadístico y la marca `anonymized_at`, y registra
+  `cases.retention_anonymized` en la auditoría como «sistema». Es lo que promete el aviso de privacidad del portal.
+  *Verificado con una empresa temporal.* Los respaldos de la base y las versiones antiguas de S3 deben tener una
+  vigencia menor o igual al plazo para que el borrado sea efectivo.
 - **Secretos** en variables de entorno (`.env`, excluido del repositorio). En producción: AWS Secrets Manager.
 - **Servicios internos** (PostgreSQL, pgAdmin, API directa, buzón de correo de desarrollo) solo escuchan en
   `127.0.0.1` del servidor; no quedan expuestos a la red.

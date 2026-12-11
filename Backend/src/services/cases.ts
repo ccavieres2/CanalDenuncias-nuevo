@@ -1724,6 +1724,9 @@ export async function getPublicPortal(tenant: Tenant) {
   const [settings, categories, plan] = await Promise.all([getSettings(tenant), listCategories(tenant), planOf(tenant)]);
   return {
     company: tenant.name,
+    // Identificación del responsable de los datos en el aviso de privacidad (ficha de la empresa en la consola).
+    legalName: tenant.legal_name,
+    taxId: tenant.tax_id,
     portal: settings.portal,
     retentionMonths: settings.caseRules.retentionMonths,
     relations: REPORTER_RELATIONS,

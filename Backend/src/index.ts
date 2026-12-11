@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { errorHandler } from "./errors.js";
 import { sendDeadlineReminders } from "./services/alerts.js";
 import { maintainAuditLog } from "./services/audit-maintenance.js";
+import { runRetention } from "./services/retention.js";
 import { adminRouter } from "./routes/admin.js";
 import { tenantRouter } from "./routes/tenant.js";
 
@@ -47,6 +48,12 @@ const runAuditMaintenance = () =>
   maintainAuditLog().catch((err) => console.error("[auditoría] Falló el mantenimiento", err));
 void runAuditMaintenance();
 setInterval(runAuditMaintenance, 24 * 60 * 60 * 1000).unref();
+
+// Plazo de conservación: anonimiza las denuncias cerradas cuyo plazo venció (aviso de privacidad). A los 2 minutos de
+// arrancar y cada 24 horas.
+const runCaseRetention = () => runRetention().catch((err) => console.error("[conservación] Falló el proceso", err));
+setTimeout(runCaseRetention, 120_000).unref();
+setInterval(runCaseRetention, 24 * 60 * 60 * 1000).unref();
 
 // Resumen diario de plazos por correo: se revisa cada hora y cada persona recibe como máximo uno al día (desde las
 // 8:00 de Chile). El registro en deadline_reminders evita duplicados entre ejecuciones e instancias.

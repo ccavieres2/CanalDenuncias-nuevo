@@ -6,7 +6,7 @@ import { usePortal } from "../../lib/portal";
 /** Términos y condiciones de uso del canal: página pública, sin sesión, igual para todas las empresas. */
 export function PortalTermsPage() {
   const { basePath, data } = usePortal();
-  const company = data.company;
+  const company = data.legalName ?? data.company;
   const contact = data.portal.contactEmail;
 
   return (

@@ -283,6 +283,11 @@ empresa (`tenant_<slug>`), con numeración propia.
    identificada, y aceptación del aviso de privacidad y de los **términos y condiciones** del canal
    (página pública en `/{slug}/denuncias/terminos`, enlazada también en el pie del portal). Al enviar se entrega una **clave de seguimiento**
    de 16 caracteres; en la base solo queda su hash SHA-256, por lo que no se puede recuperar. No se guarda la IP.
+   - El **aviso de privacidad** identifica al responsable con la razón social y el RUT de la ficha de la empresa
+     (Consola → Empresas), a BeeHives como encargado, la base legal, los datos sensibles, los destinatarios (DT,
+     mutual, empresa principal, autoridades), la conservación y los derechos y sus límites.
+   - **Conservación:** las denuncias cerradas se **anonimizan** al vencer el plazo de Ajustes (60 meses por defecto),
+     con un proceso diario del backend (`services/retention.ts`). Queda solo el registro estadístico.
    - La categoría se elige con un **buscador** (sin tildes y con sinónimos: «sueldo» → Derechos laborales, «coima» →
      cohecho). Las categorías con `asks_detail` («Otro») exigen contar en pocas palabras de qué se trata (`topic_detail`).
    - **Ley Karin** pregunta además quién realizó la conducta (`offender_relation`: jefatura, par, subordinado, tercero u

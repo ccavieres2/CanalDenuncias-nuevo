@@ -5,6 +5,9 @@ import type { LegalFramework } from "./roles";
 /** Datos públicos del canal de una empresa (portal del denunciante). */
 export interface PublicPortal {
   company: string;
+  /** Razón social y RUT del responsable de los datos (pueden faltar si no se completaron en la consola). */
+  legalName: string | null;
+  taxId: string | null;
   portal: {
     title: string;
     welcome: string;
