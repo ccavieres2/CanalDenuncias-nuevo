@@ -292,12 +292,14 @@ export function CaseDetailPage() {
   const currentStep = STATUS_ORDER.indexOf(c.status);
   const step = nextStep(role, c);
   const karin = c.category.framework === "ley_karin";
+  // Con investigador ya asignado, «Asignar» deja de ser el paso principal: queda como «Cambiar investigador».
+  const reassign = (a: CaseAction) => a === "assign" && !!c.investigator;
   const primary = c.actions.filter(
-    (a) => PRIMARY.includes(a) && a !== "message",
+    (a) => PRIMARY.includes(a) && a !== "message" && !reassign(a),
   );
   const secondary = c.actions.filter(
     (a) =>
-      !PRIMARY.includes(a) &&
+      (!PRIMARY.includes(a) || reassign(a)) &&
       ![
         "message",
         "reject",
@@ -708,7 +710,9 @@ export function CaseDetailPage() {
                               name={ACTION_UI[a].icon}
                               className="size-4 text-gray-500"
                             />
-                            {ACTION_UI[a].label}
+                            {reassign(a)
+                              ? "Cambiar investigador"
+                              : ACTION_UI[a].label}
                           </span>
                           <Icon
                             name="chevron"

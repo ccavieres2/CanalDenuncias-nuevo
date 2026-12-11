@@ -88,6 +88,7 @@ export function CasesPage({ scope = "default" }: { scope?: CaseScope }) {
         }
       : !c.investigator &&
           c.route !== "dt" &&
+          c.route !== "principal" &&
           (c.status === "in_review" || c.status === "investigating")
         ? {
             label: "Asignar",
