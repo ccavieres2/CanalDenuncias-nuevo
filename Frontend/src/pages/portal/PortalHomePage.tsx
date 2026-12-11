@@ -31,7 +31,7 @@ export function PortalHomePage() {
       <section className="max-w-3xl">
         <h1 className="text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl">{data.portal.title}</h1>
         <h2 className="mt-5 text-lg font-semibold text-gray-900 sm:text-xl">Alcance</h2>
-        <p className="mt-2 text-justify hyphens-auto text-base leading-relaxed text-gray-600 sm:text-lg">{data.portal.welcome}</p>
+        <p className="mt-2 text-base leading-relaxed text-gray-600 sm:text-lg">{data.portal.welcome}</p>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
@@ -43,7 +43,7 @@ export function PortalHomePage() {
             <Icon name="pencil" className="size-5" />
           </span>
           <span className="mt-5 text-xl font-semibold">Hacer una denuncia</span>
-          <span className="mt-1.5 text-justify hyphens-auto text-sm leading-relaxed text-white/75">
+          <span className="mt-1.5 text-sm leading-relaxed text-white/75">
             Cuéntanos qué pasó. Toma unos 10 minutos y al final recibirás una clave para seguir tu caso.
           </span>
           <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold">
@@ -59,7 +59,7 @@ export function PortalHomePage() {
             <Icon name="search" className="size-5" />
           </span>
           <span className="mt-5 text-xl font-semibold text-gray-900">Seguir mi denuncia</span>
-          <span className="mt-1.5 text-justify hyphens-auto text-sm leading-relaxed text-gray-500">
+          <span className="mt-1.5 text-sm leading-relaxed text-gray-500">
             Ingresa con tu clave de seguimiento o con tu app de autenticación para ver el estado y conversar con el equipo.
           </span>
           <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-highlight-text">
@@ -77,7 +77,7 @@ export function PortalHomePage() {
             </span>
             <span>
               <span className="block text-sm font-semibold text-gray-900">{g.title}</span>
-              <span className="mt-0.5 block text-justify hyphens-auto text-sm leading-relaxed text-gray-500">{g.text}</span>
+              <span className="mt-0.5 block text-sm leading-relaxed text-gray-500">{g.text}</span>
             </span>
           </div>
         ))}
@@ -95,7 +95,7 @@ export function PortalHomePage() {
           <div className="grid gap-6 border-t border-line-soft px-5 py-5 text-sm leading-relaxed sm:grid-cols-2 sm:px-8">
             <div>
               <p className="font-semibold text-gray-900">Lo que este canal no hace</p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-justify hyphens-auto text-gray-600">
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-600">
                 <li>No registra tu dirección IP, tu navegador ni tu dispositivo.</li>
                 <li>No usa cookies ni guarda datos en tu navegador.</li>
                 <li>No se conecta a servicios de terceros (Google u otros).</li>
@@ -104,7 +104,7 @@ export function PortalHomePage() {
             </div>
             <div>
               <p className="font-semibold text-gray-900">Lo que depende de ti</p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-justify hyphens-auto text-gray-600">
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-600">
                 <li>
                   Usa un dispositivo y una red personales: el computador y el Wi-Fi de la empresa pueden registrar los sitios que
                   visitas.
@@ -129,7 +129,7 @@ export function PortalHomePage() {
               </span>
               <span className="min-w-0 text-sm">
                 <span className="block font-medium text-gray-900">En persona</span>
-                <span className="block text-justify hyphens-auto text-gray-600">{data.portal.inPerson}</span>
+                <span className="block text-gray-600">{data.portal.inPerson}</span>
                 <span className="block text-xs text-gray-500">Si es verbal, se deja por escrito en un acta que firmas.</span>
               </span>
             </li>
@@ -141,7 +141,7 @@ export function PortalHomePage() {
               </span>
               <span className="min-w-0 text-sm">
                 <span className="block font-medium text-gray-900">Por teléfono</span>
-                <span className="block text-justify hyphens-auto text-gray-600">{data.portal.phone}</span>
+                <span className="block text-gray-600">{data.portal.phone}</span>
               </span>
             </li>
           )}
@@ -163,7 +163,7 @@ export function PortalHomePage() {
               </span>
               <span className="min-w-0 text-sm">
                 <span className="block font-medium text-gray-900">Ante la Dirección del Trabajo</span>
-                <span className="block text-justify hyphens-auto text-gray-600">
+                <span className="block text-gray-600">
                   Acoso laboral, acoso sexual o violencia en el trabajo (Ley Karin, N° 21.643), en{" "}
                   <a href="https://www.dt.gob.cl" target="_blank" rel="noreferrer" className="font-medium text-highlight-text underline">
                     dt.gob.cl
@@ -197,7 +197,7 @@ export function PortalHomePage() {
         </section>
       )}
 
-      <p className="text-justify hyphens-auto text-sm text-gray-500">
+      <p className="text-sm text-gray-500">
         Si estás en peligro o presenciaste un delito en curso, contacta de inmediato a{" "}
         <a href="https://www.carabineros.cl" target="_blank" rel="noreferrer" className="font-medium text-highlight-text underline">
           Carabineros
