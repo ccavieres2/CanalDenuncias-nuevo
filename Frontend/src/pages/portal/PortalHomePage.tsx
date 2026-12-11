@@ -26,6 +26,9 @@ export function PortalHomePage() {
     },
   ];
 
+  const internalWays = [data.portal.inPerson, data.portal.phone, data.portal.reportEmail].filter(Boolean).length;
+  const otherWays = internalWays + (data.categories.some((c) => c.framework === "ley_karin") ? 1 : 0);
+
   return (
     <div className="space-y-10">
       <section>
@@ -119,8 +122,15 @@ export function PortalHomePage() {
       )}
 
       <section className="rounded-2xl border border-line bg-white px-5 py-6 shadow-card sm:px-8">
-        <h2 className="text-base font-semibold text-gray-900">Otras formas de denunciar</h2>
-        <p className="mt-1 text-sm text-gray-500">Todas llegan al mismo equipo y se tratan con la misma reserva.</p>
+        <h2 className="text-base font-semibold text-gray-900">
+          {otherWays === 1 ? "Otra forma de denunciar" : "Otras formas de denunciar"}
+        </h2>
+        {/* La DT no es un canal de la empresa: el «mismo equipo» solo aplica a las vías internas. */}
+        <p className="mt-1 text-sm text-gray-500">
+          {internalWays > 0
+            ? "Las vías de la empresa llegan al mismo equipo y se tratan con la misma reserva."
+            : "Además de este canal, puedes acudir directamente a la autoridad."}
+        </p>
         <ul className="mt-5 grid gap-5 sm:grid-cols-2">
           {data.portal.inPerson && (
             <li className="flex gap-3">
