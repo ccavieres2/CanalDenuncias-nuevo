@@ -550,6 +550,13 @@ export function PortalReportPage() {
                   <legend className="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase">
                     {FRAMEWORKS[g.fw].label}
                     {g.fw === "ley_karin" && " N° 21.643"}
+                    {/* La 21.719 no es una ley aparte: reforma la Ley 19.628 de protección de datos. */}
+                    {g.fw === "ley_21719" && (
+                      <span className="font-normal normal-case">
+                        {" "}
+                        · modifica la Ley 19.628 de datos personales
+                      </span>
+                    )}
                     {g.fw === "ley_karin" && (
                       <span className="font-normal normal-case">
                         {" "}
