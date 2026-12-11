@@ -549,6 +549,7 @@ export function PortalReportPage() {
                 <fieldset key={g.fw}>
                   <legend className="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase">
                     {FRAMEWORKS[g.fw].label}
+                    {g.fw === "ley_karin" && " N° 21.643"}
                     {g.fw === "ley_karin" && (
                       <span className="font-normal normal-case">
                         {" "}
