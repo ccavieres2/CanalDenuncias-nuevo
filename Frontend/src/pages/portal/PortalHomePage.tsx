@@ -163,7 +163,7 @@ export function PortalHomePage() {
               <span className="min-w-0 text-sm">
                 <span className="block font-medium text-gray-900">Ante la Dirección del Trabajo</span>
                 <span className="block text-gray-600">
-                  Acoso laboral, acoso sexual o violencia en el trabajo (Ley Karin), en{" "}
+                  Acoso laboral, acoso sexual o violencia en el trabajo (Ley Karin, N° 21.643), en{" "}
                   <a href="https://www.dt.gob.cl" target="_blank" rel="noreferrer" className="font-medium text-highlight-text underline">
                     dt.gob.cl
                   </a>{" "}
@@ -197,7 +197,15 @@ export function PortalHomePage() {
       )}
 
       <p className="text-sm text-gray-500">
-        Si estás en peligro o presenciaste un delito en curso, contacta de inmediato a Carabineros (133) o a la PDI (134).
+        Si estás en peligro o presenciaste un delito en curso, contacta de inmediato a{" "}
+        <a href="https://www.carabineros.cl" target="_blank" rel="noreferrer" className="font-medium text-highlight-text underline">
+          Carabineros
+        </a>{" "}
+        (133) o a la{" "}
+        <a href="https://www.pdichile.cl" target="_blank" rel="noreferrer" className="font-medium text-highlight-text underline">
+          PDI
+        </a>{" "}
+        (134).
         {data.portal.contactEmail && (
           <>
             {" "}
