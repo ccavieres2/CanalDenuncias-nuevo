@@ -25,7 +25,7 @@ export function PortalTermsPage() {
         <p className="mt-2 text-sm text-gray-500">Canal de denuncias de {company} · Última actualización: diciembre de 2026</p>
       </div>
 
-      <div className="space-y-7 rounded-2xl border border-line bg-white px-5 py-6 text-[15px] leading-relaxed text-gray-600 shadow-card sm:px-8 sm:py-8">
+      <div className="space-y-7 rounded-2xl border border-line bg-white px-5 py-6 text-justify hyphens-auto text-[15px] leading-relaxed text-gray-600 shadow-card sm:px-8 sm:py-8">
         <Section title="1. Acerca de la plataforma">
           <p>
             Este canal de denuncias funciona sobre la plataforma tecnológica de <strong>BeeHives</strong> (en adelante, «la

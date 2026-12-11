@@ -1179,7 +1179,7 @@ export function PortalReportPage() {
                 </summary>
                 {/* Deber de información de la Ley 19.628 (modificada por la Ley 21.719): responsable, encargado,
                     finalidad, base legal, datos, destinatarios, conservación y derechos. */}
-                <div className="space-y-2.5 border-t border-gray-200/70 px-4 py-4 text-sm leading-relaxed text-gray-600">
+                <div className="space-y-2.5 border-t border-gray-200/70 px-4 py-4 text-justify text-sm leading-relaxed text-gray-600 hyphens-auto">
                   <p>
                     Tus datos se tratan conforme a la Ley 19.628 sobre
                     protección de la vida privada, modificada por la Ley
