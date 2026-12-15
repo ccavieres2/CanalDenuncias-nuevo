@@ -608,13 +608,17 @@ function availableActions(
   return { actions, approveBlockedReason };
 }
 
-/** Investigadores que pueden tomar el caso: rol investigador, activos, con acceso a la categoría y no involucrados. */
+/**
+ * Investigadores que pueden tomar el caso: rol investigador, activos, con acceso a la categoría y no involucrados.
+ * Nunca quien asigna (el gestor): en cualquier modalidad, la investigación la hace otra persona (imparcialidad).
+ */
 function eligibleInvestigators(c: Pick<CaseRow, "category_id" | "involved_user_ids">, ctx: Ctx) {
   const category = ctx.categories.find((x) => x.id === c.category_id);
   if (!category) return [];
   return ctx.users.filter(
     (u) =>
       u.is_active &&
+      u.id !== ctx.me.id &&
       u.roles.includes("investigator") &&
       !c.involved_user_ids.includes(u.id) &&
       effectiveCategories(u, [category]).length > 0,
@@ -1365,6 +1369,7 @@ export async function applyCaseAction<A extends CaseAction>(
       }
       case "assign": {
         const { investigatorId } = input as ActionInput<"assign">;
+        if (investigatorId === ctx.me.id) throw new HttpError(400, "No puedes asignarte a ti mismo como investigador: debe investigar otra persona");
         const investigator = eligibleInvestigators(c, ctx).find((u) => u.id === investigatorId);
         if (!investigator) throw new HttpError(400, "Esa persona no puede investigar esta denuncia (rol, área o categoría)");
         if (investigator.id === c.investigator_id) throw new HttpError(400, "Ya es el investigador asignado");

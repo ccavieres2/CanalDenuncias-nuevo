@@ -297,9 +297,9 @@ export function CaseActionDialog({
             </div>
             {options?.investigators.length === 0 && (
               <span className="mt-2 block text-sm text-amber-700">
-                Nadie puede investigar esta categoría. El administrador del
-                canal debe dar el rol de investigador a una persona del área
-                autorizada.
+                Nadie más puede investigar esta categoría (tú no puedes
+                asignarte a ti mismo). El administrador del canal debe dar el
+                rol de investigador a otra persona del área autorizada.
               </span>
             )}
           </label>

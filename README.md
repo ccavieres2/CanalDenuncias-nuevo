@@ -305,7 +305,9 @@ empresa (`tenant_<slug>`), con numeración propia.
 | En investigación | Reasignar, medidas, aviso a la autoridad, mensajes, notas, conflicto de interés | Diligencias, medidas, mensajes, notas, proponer conclusión | — |
 | Por resolver | Medidas, mensajes | Medidas, mensajes | Aprobar el cierre o devolver con observaciones |
 
-En la modalidad completa, quien investigó o propuso no puede resolver el mismo caso. Marcar a un usuario como
+El gestor nunca puede asignarse a sí mismo como investigador, en ninguna modalidad (aunque tenga ese rol): la
+investigación la hace otra persona. En la modalidad completa, además, quien investigó o propuso no puede resolver el
+mismo caso. Marcar a un usuario como
 involucrado lo excluye del caso; si era el investigador, el caso vuelve a revisión. Los plazos se marcan cumplidos
 según las acciones (medidas, aviso a la Dirección del Trabajo, acuse de recibo, conclusión, cierre). Cada acción queda
 en la trazabilidad del caso y en la auditoría (`case.<accion>`, sin contenido).
