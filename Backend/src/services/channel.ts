@@ -100,7 +100,11 @@ export interface CaseRules {
   mode: ChannelMode;
   retentionMonths: number;
   conflictPlan: ConflictPlan;
+  /** Marcos legales con chat entre el equipo y el denunciante. Se guarda en cada denuncia al crearse. */
+  chatFrameworks: LegalFramework[];
 }
+
+export const ALL_FRAMEWORKS: LegalFramework[] = ["ley_karin", "ley_20393", "ley_21719", "internal"];
 
 const USER_COLUMNS = `u.id, u.email, u.name, u.roles, u.area_id, a.name AS area, u.is_active, u.must_change_password,
   (u.totp_enabled_at IS NOT NULL) AS mfa_enabled, u.all_categories, u.created_at, u.last_login_at,
@@ -526,6 +530,8 @@ export async function getSettings(tenant: Tenant): Promise<{ portal: PortalSetti
       mode: rules.mode ?? "complete",
       retentionMonths: rules.retentionMonths ?? 60,
       conflictPlan: { substituteUserId: null, externalContact: null, ...rules.conflictPlan },
+      // Sin configurar: chat en todos los marcos (como funcionaba antes de ser opcional).
+      chatFrameworks: rules.chatFrameworks ?? ALL_FRAMEWORKS,
     },
   };
 }

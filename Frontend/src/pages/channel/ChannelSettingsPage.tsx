@@ -3,7 +3,7 @@ import { Alert, Breadcrumbs, Button, Field, Icon, PageHeader, Panel, Select } fr
 import { ApiError, api } from "../../lib/api";
 import { useChannel } from "../../lib/channel-context";
 import type { CaseRules, ChannelMember, ChannelMode } from "../../lib/channel-types";
-import { ROLES, hasScopedRole, rolesLabel } from "../../lib/roles";
+import { FRAMEWORKS, FRAMEWORK_ORDER, type LegalFramework, ROLES, hasScopedRole, rolesLabel } from "../../lib/roles";
 
 const RETENTION_OPTIONS = [24, 36, 60, 84, 120];
 
@@ -55,7 +55,9 @@ const GUARANTEES = [
 ];
 
 export function ChannelSettingsPage() {
-  const { token, apiBase, basePath, logout } = useChannel();
+  const { token, apiBase, basePath, logout, plan } = useChannel();
+  // Solo los marcos del plan: los demás no reciben denuncias.
+  const planFrameworks = FRAMEWORK_ORDER.filter((fw) => plan.frameworks.includes(fw));
   const [rules, setRules] = useState<CaseRules | null>(null);
   const [saved, setSaved] = useState<CaseRules | null>(null);
   const [members, setMembers] = useState<ChannelMember[]>([]);
@@ -83,6 +85,18 @@ export function ChannelSettingsPage() {
   const candidates = members.filter((m) => m.is_active && hasScopedRole(m.roles));
   const setPlan = (patch: Partial<CaseRules["conflictPlan"]>) =>
     setRules((r) => (r ? { ...r, conflictPlan: { ...r.conflictPlan, ...patch } } : r));
+
+  const toggleChat = (fw: LegalFramework) =>
+    setRules((r) =>
+      r
+        ? {
+            ...r,
+            chatFrameworks: r.chatFrameworks.includes(fw)
+              ? r.chatFrameworks.filter((x) => x !== fw)
+              : FRAMEWORK_ORDER.filter((x) => x === fw || r.chatFrameworks.includes(x)),
+          }
+        : r,
+    );
 
   async function save() {
     if (!rules) return;
@@ -222,6 +236,43 @@ export function ChannelSettingsPage() {
                   </Alert>
                 </div>
               )}
+            </Panel>
+
+            <Panel
+              title="Chat con el denunciante"
+              description="Elige en qué tipos de denuncia el equipo y el denunciante pueden conversar desde el seguimiento. Aplica a las denuncias nuevas: las que ya existen mantienen la opción con que se recibieron."
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                {planFrameworks.map((fw) => {
+                  const on = rules.chatFrameworks.includes(fw);
+                  return (
+                    <label
+                      key={fw}
+                      className={`flex cursor-pointer items-start gap-3 rounded-lg p-3 ring-1 transition ring-inset ${
+                        on ? "bg-accent-soft ring-highlight/50" : "ring-line hover:bg-gray-50"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => toggleChat(fw)}
+                        className="mt-0.5 size-4 accent-brand-navy"
+                      />
+                      <span>
+                        <span className="block text-sm font-medium text-gray-900">{FRAMEWORKS[fw].label}</span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">
+                          {on ? "Con chat: el denunciante puede escribir y responder." : "Sin chat: el denunciante solo ve el estado y los avisos del equipo."}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="mt-4 text-sm text-gray-500">
+                Sin chat, el equipo igual puede enviar avisos al denunciante al registrar hitos o el cierre (por ejemplo,
+                el resultado en Ley Karin), pero no podrá pedirle más antecedentes: en una denuncia anónima es la única vía
+                de contacto.
+              </p>
             </Panel>
 
             <Panel

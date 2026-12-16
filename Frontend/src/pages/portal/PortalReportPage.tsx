@@ -288,6 +288,8 @@ export function PortalReportPage() {
 
   const category = data.categories.find((c) => c.id === categoryId);
   const karin = category?.framework === "ley_karin";
+  // ¿La empresa habilitó el chat para este tipo de denuncia? (Sin categoría elegida, basta con que exista en alguno.)
+  const chat = category ? data.chatFrameworks.includes(category.framework) : data.chatFrameworks.length > 0;
   // Ley Karin no admite denuncias anónimas: siempre se identifica.
   const identified = karin || anonymous === false;
   const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -471,6 +473,7 @@ export function PortalReportPage() {
     return (
       <ReportSent
         {...result}
+        chat={chat}
         company={data.company}
         basePath={basePath}
         apiBase={apiBase}
@@ -940,7 +943,11 @@ export function PortalReportPage() {
                         setFields({});
                       }}
                       title="No, prefiero ser anónimo"
-                      text="No pedimos tu nombre. Igual podrás conversar con el equipo usando tu clave de seguimiento."
+                      text={
+                        chat
+                          ? "No pedimos tu nombre. Igual podrás conversar con el equipo usando tu clave de seguimiento."
+                          : "No pedimos tu nombre. Igual podrás seguir tu denuncia usando tu clave de seguimiento."
+                      }
                     />
                     <Choice
                       name="anonymous"
@@ -1334,6 +1341,7 @@ function ReportSent({
   code,
   trackingKey,
   session,
+  chat,
   company,
   basePath,
   apiBase,
@@ -1341,6 +1349,7 @@ function ReportSent({
   code: string;
   trackingKey: string;
   session: string;
+  chat: boolean;
   company: string;
   basePath: string;
   apiBase: string;
@@ -1406,7 +1415,8 @@ function ReportSent({
           <Icon name="error" className="mt-0.5 size-4 shrink-0" />
           <span>
             <strong>Guárdala en un lugar seguro.</strong> Es la única forma de
-            ver el avance y responder los mensajes del equipo. Por tu privacidad
+            ver el avance{" "}
+            {chat ? "y responder los mensajes del equipo" : "y los avisos del equipo"}. Por tu privacidad
             no la guardamos en texto legible y no podemos recuperarla.
           </span>
         </div>

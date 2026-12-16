@@ -10,6 +10,8 @@ export function PortalHomePage() {
   const { basePath, data } = usePortal();
   const [showPolicy, setShowPolicy] = useState(false);
 
+  // El portal solo promete conversar con el equipo si la empresa habilitó el chat en algún tipo de denuncia.
+  const anyChat = data.chatFrameworks.length > 0;
   const guarantees: { icon: IconName; title: string; text: string }[] = [
     {
       icon: "lock",
@@ -17,7 +19,13 @@ export function PortalHomePage() {
       text: "Solo las personas designadas para gestionar el canal pueden leer tu denuncia.",
     },
     data.portal.allowAnonymous
-      ? { icon: "user", title: "Puedes ser anónimo", text: "No necesitas identificarte. Igual podrás conversar con el equipo usando tu clave." }
+      ? {
+          icon: "user",
+          title: "Puedes ser anónimo",
+          text: anyChat
+            ? "No necesitas identificarte. Igual podrás conversar con el equipo usando tu clave."
+            : "No necesitas identificarte. Igual podrás seguir tu denuncia usando tu clave.",
+        }
       : { icon: "user", title: "Identidad protegida", text: "Tu identidad solo la conocen quienes gestionan el caso." },
     {
       icon: "shield",
@@ -63,7 +71,8 @@ export function PortalHomePage() {
           </span>
           <span className="mt-5 text-xl font-semibold text-gray-900">Seguir mi denuncia</span>
           <span className="mt-1.5 text-justify hyphens-auto text-sm leading-relaxed text-gray-500">
-            Ingresa con tu clave de seguimiento o con tu app de autenticación para ver el estado y conversar con el equipo.
+            Ingresa con tu clave de seguimiento o con tu app de autenticación para ver el estado
+            {anyChat ? " y conversar con el equipo." : " y los avisos del equipo."}
           </span>
           <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-highlight-text">
             Ingresar clave

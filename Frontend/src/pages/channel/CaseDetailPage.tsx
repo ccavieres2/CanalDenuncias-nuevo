@@ -485,9 +485,11 @@ export function CaseDetailPage() {
             <Panel
               title="Conversación con el denunciante"
               description={
-                c.isAnonymous
-                  ? "Buzón seguro: el denunciante es anónimo y responde con su clave de seguimiento."
-                  : "Buzón seguro: el denunciante responde con su clave de seguimiento."
+                !c.chatEnabled
+                  ? "Sin chat: la empresa no lo habilitó para este tipo de denuncia. El denunciante solo ve los avisos que envíes al registrar hitos o el cierre."
+                  : c.isAnonymous
+                    ? "Buzón seguro: el denunciante es anónimo y responde con su clave de seguimiento."
+                    : "Buzón seguro: el denunciante responde con su clave de seguimiento."
               }
               counter={data.messages.length}
             >

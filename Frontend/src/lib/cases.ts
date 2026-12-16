@@ -129,6 +129,8 @@ export interface CaseDetail extends CaseSummary {
   offenderRelation: OffenderRelation | null;
   ongoing: "yes" | "no" | "unknown" | null;
   reporterChannel: boolean;
+  /** Chat con el denunciante habilitado por la empresa para esta denuncia. */
+  chatEnabled: boolean;
   reporterRequestsDt: boolean;
   companyRelation: CompanyRelation | null;
   companyRelationLabel: string | null;

@@ -247,6 +247,13 @@ Menú de cada rol (las rutas de otro rol redirigen al inicio):
 - **Registro de accesos**: eventos `case.*` de la empresa, solo auditor (`GET /cases/access-log`).
 - **Documentos del canal**: política publicada, reglas de gestión y guías (`GET /cases/resources`).
 - **Mensajes**: conversaciones con los denunciantes y mensajes sin leer (`GET /cases/messages`).
+- **Chat opcional por marco legal** (Reglas de gestión → *Chat con el denunciante*, `case_rules.chatFrameworks`): la
+  empresa elige en qué tipos de denuncia hay chat (por defecto, en todos). La opción se guarda en cada denuncia al
+  crearse (`cases.chat_enabled`, como el flujo), así que cambiarla no corta conversaciones en curso. Sin chat, el
+  denunciante ve el estado y los **avisos** del equipo (los que se envían al registrar hitos o el cierre), pero no
+  puede escribir, y el gestor e investigador no tienen la acción «Escribir al denunciante». El portal ajusta sus
+  textos para no prometer conversación.
+- **El gestor no puede asignarse a sí mismo como investigador**, en ninguna modalidad.
 - **Paquete para la DT** (Ley Karin, gestor): en los pasos «Aviso a la DT del inicio», «Envío del informe final» y
   «Derivación a la DT» aparece **Descargar para la DT (ZIP)** (`GET /cases/:id/dt-package`): el expediente en PDF (datos,
   relato, personas, plazos, trazabilidad, mensajes y evidencias con su SHA-256), las evidencias originales y un LEEME

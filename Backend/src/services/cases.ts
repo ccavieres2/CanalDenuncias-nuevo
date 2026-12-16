@@ -89,6 +89,8 @@ interface CaseRow {
   occurred_where: string | null;
   involved: { name: string; relation: string }[];
   involved_user_ids: string[];
+  /** Chat con el denunciante habilitado (según las reglas de la empresa al crearse la denuncia). */
+  chat_enabled: boolean;
   investigator_id: string | null;
   received_at: Date;
   due_at: Date | null;
@@ -574,7 +576,7 @@ function availableActions(
     // En Ley Karin los avisos a la DT se registran como hitos del procedimiento.
     if (open && !karin) actions.push("authority");
     // Solo se puede escribir si el denunciante tiene clave de seguimiento para leer la respuesta.
-    if (open && c.tracking_key_hash) actions.push("message");
+    if (open && c.tracking_key_hash && c.chat_enabled) actions.push("message");
     if (open) actions.push("note", "involve");
     // Una denuncia Ley Karin no se puede desestimar: siempre se investiga o se deriva a la DT.
     // Tampoco la que salió de Ley Karin por reclasificación: si no, reclasificar serviría para descartarla.
@@ -585,7 +587,7 @@ function availableActions(
     // Pasos del flujo de la empresa y tareas que le corresponden al investigador.
     if (open && milestones.some((m) => m.registrable && !m.done && m.owner === "investigator")) actions.push("milestone");
     if (open) actions.push("measure", "note");
-    if (open && c.tracking_key_hash) actions.push("message");
+    if (open && c.tracking_key_hash && c.chat_enabled) actions.push("message");
   }
   if (role === "resolver" && c.status === "resolution") {
     const ownWork = c.investigator_id === ctx.me.id || c.proposed_by === ctx.me.id;
@@ -703,6 +705,7 @@ function presentDetail(role: CaseRole, c: CaseRow, ctx: Ctx, milestones: Milesto
     outcome: contentVisible ? c.outcome : c.outcome ? "Resolución registrada (contenido reservado)" : null,
     resolvedBy: contentVisible ? userName(c.resolved_by) : null,
     reportApprovedAt: c.report_approved_at,
+    chatEnabled: c.chat_enabled,
     authorityNotifiedAt: c.authority_notified_at,
     // Procedimiento: hitos legales, del flujo de la empresa y tareas del caso. El auditor ve estados, fechas y
     // extensiones (con su motivo), sin notas.
@@ -1700,6 +1703,7 @@ export async function registerCase(tenant: Tenant, userId: string, raw: unknown)
   );
   // Versión vigente del flujo de la empresa para este marco.
   await stampFlow(pool, res.rows[0]!.id, framework, receivedAt);
+  await stampChat(pool, res.rows[0]!.id, ctx.settings.caseRules.chatFrameworks.includes(framework));
   await recordConflicts(tenant, { id: res.rows[0]!.id, code, category_id: category.id, involved_user_ids: conflicts.userIds }, conflicts);
   const actor = `${ctx.me.name} · ${ROLE_LABEL.case_manager}`;
   await pool.query(
@@ -1709,6 +1713,14 @@ export async function registerCase(tenant: Tenant, userId: string, raw: unknown)
   );
   notifyLater(() => notifyCase(tenant, res.rows[0]!.id, "new"));
   return { id: res.rows[0]!.id, code, trackingKey };
+}
+
+/**
+ * Chat con el denunciante: la opción vigente se guarda en la denuncia al crearse (como el flujo), para que cambiar
+ * las reglas después no corte una conversación en curso.
+ */
+async function stampChat(db: pg.Pool | pg.PoolClient, caseId: string, enabled: boolean) {
+  if (!enabled) await db.query("UPDATE cases SET chat_enabled = false WHERE id = $1", [caseId]);
 }
 
 /* ------------------------------------------------------------------ Portal del denunciante */
@@ -1734,6 +1746,8 @@ export async function getPublicPortal(tenant: Tenant) {
     taxId: tenant.tax_id,
     portal: settings.portal,
     retentionMonths: settings.caseRules.retentionMonths,
+    // Marcos con chat: el portal no promete conversar con el equipo cuando la empresa no lo habilitó.
+    chatFrameworks: settings.caseRules.chatFrameworks,
     relations: REPORTER_RELATIONS,
     // Solo las categorías de los marcos legales que incluye el plan de la empresa.
     categories: categories
@@ -1807,7 +1821,7 @@ async function recordConflicts(
 
 export async function submitReport(tenant: Tenant, raw: unknown): Promise<{ id: string; code: string; trackingKey: string }> {
   const input = reportSchema.parse(raw);
-  const { portal } = await getSettings(tenant);
+  const { portal, caseRules } = await getSettings(tenant);
   if (input.anonymous && !portal.allowAnonymous) {
     throw new HttpError(400, "Este canal requiere que te identifiques para recibir la denuncia.");
   }
@@ -1873,6 +1887,7 @@ export async function submitReport(tenant: Tenant, raw: unknown): Promise<{ id: 
   );
   // Versión vigente del flujo de la empresa para este marco.
   await stampFlow(pool, res.rows[0]!.id, category.legal_framework, receivedAt);
+  await stampChat(pool, res.rows[0]!.id, caseRules.chatFrameworks.includes(category.legal_framework));
   await recordConflicts(tenant, { id: res.rows[0]!.id, code, category_id: category.id, involved_user_ids: conflicts.userIds }, conflicts);
   await pool.query(
     "INSERT INTO case_events (case_id, actor_label, action, detail) VALUES ($1, 'Sistema', 'Denuncia recibida por el canal', $2)",
@@ -1972,7 +1987,8 @@ export async function getReporterMessages(tenant: Tenant, caseId: string) {
   await pool.query("UPDATE case_messages SET read_at = now() WHERE case_id = $1 AND sender = 'staff' AND read_at IS NULL", [c.id]);
   const messages = await pool.query<MessageRow>("SELECT * FROM case_messages WHERE case_id = $1 ORDER BY created_at, id", [c.id]);
   return {
-    canReply: c.status !== "closed",
+    chatEnabled: c.chat_enabled,
+    canReply: c.chat_enabled && c.status !== "closed",
     messages: messages.rows.map((m) => ({
       id: m.id,
       sender: m.sender,
@@ -2005,7 +2021,8 @@ export async function getReporterView(tenant: Tenant, caseId: string) {
     acknowledgedAt: c.acknowledged_at,
     closedAt: c.closed_at,
     isAnonymous: c.is_anonymous,
-    canReply: c.status !== "closed",
+    chatEnabled: c.chat_enabled,
+    canReply: c.chat_enabled && c.status !== "closed",
     authenticatorEnabled: c.totp_enabled_at !== null,
     messages: messages.rows.map((m) => ({
       id: m.id,
@@ -2027,6 +2044,7 @@ export async function getReporterView(tenant: Tenant, caseId: string) {
 
 export async function addReporterMessage(tenant: Tenant, caseId: string, body: string) {
   const c = await caseById(tenant, caseId);
+  if (!c.chat_enabled) throw new HttpError(409, "Este canal no recibe mensajes del denunciante para este tipo de denuncia.");
   if (c.status === "closed") throw new HttpError(409, "La denuncia está cerrada y ya no recibe mensajes.");
   const pool = tenantPool(tenant);
   await pool.query("INSERT INTO case_messages (case_id, sender, body) VALUES ($1, 'reporter', $2)", [c.id, body]);

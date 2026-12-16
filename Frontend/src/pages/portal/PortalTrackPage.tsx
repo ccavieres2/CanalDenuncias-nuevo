@@ -229,8 +229,10 @@ export function PortalTrackPage() {
       <section className="rounded-2xl border border-line bg-white shadow-card">
         <header className="flex items-center justify-between gap-4 border-b border-line-soft px-5 py-4 sm:px-8">
           <span>
-            <span className="block text-base font-semibold text-gray-900">Mensajes</span>
-            <span className="block text-sm text-gray-500">Conversación segura con el equipo del canal.</span>
+            <span className="block text-base font-semibold text-gray-900">{view.chatEnabled ? "Mensajes" : "Avisos del equipo"}</span>
+            <span className="block text-sm text-gray-500">
+              {view.chatEnabled ? "Conversación segura con el equipo del canal." : "Información que el equipo del canal te comparte sobre tu denuncia."}
+            </span>
           </span>
           <Button variant="link" onClick={refresh} className="h-9 px-2" aria-label="Actualizar">
             <Icon name="refresh" />
@@ -238,7 +240,11 @@ export function PortalTrackPage() {
         </header>
         <div className="px-5 py-6 sm:px-8">
           <MessageThread
-            empty="Aún no hay mensajes. Si el equipo necesita más antecedentes te escribirá aquí; vuelve a revisar cada cierto tiempo."
+            empty={
+              view.chatEnabled
+                ? "Aún no hay mensajes. Si el equipo necesita más antecedentes te escribirá aquí; vuelve a revisar cada cierto tiempo."
+                : "Aún no hay avisos. Vuelve a revisar cada cierto tiempo."
+            }
             messages={view.messages.map((m) => ({
               id: m.id,
               mine: m.sender === "reporter",
@@ -257,7 +263,11 @@ export function PortalTrackPage() {
               />
             </div>
           ) : (
-            <p className="mt-6 border-t border-line-soft pt-5 text-sm text-gray-500">La denuncia está cerrada y ya no recibe mensajes.</p>
+            <p className="mt-6 border-t border-line-soft pt-5 text-sm text-gray-500">
+              {view.chatEnabled
+                ? "La denuncia está cerrada y ya no recibe mensajes."
+                : "Este canal no tiene chat para este tipo de denuncia. Si quieres agregar antecedentes, puedes hacer una nueva denuncia y mencionar este código."}
+            </p>
           )}
         </div>
       </section>

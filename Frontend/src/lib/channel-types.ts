@@ -48,6 +48,8 @@ export interface CaseRules {
   mode: ChannelMode;
   retentionMonths: number;
   conflictPlan: { substituteUserId: string | null; externalContact: string | null };
+  /** Marcos legales con chat entre el equipo y el denunciante. */
+  chatFrameworks: LegalFramework[];
 }
 
 export interface ChannelOverview {

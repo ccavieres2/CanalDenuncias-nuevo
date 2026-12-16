@@ -19,6 +19,8 @@ export interface PublicPortal {
     inPerson: string | null;
   };
   retentionMonths: number;
+  /** Marcos legales en que la empresa habilitó el chat con el denunciante. */
+  chatFrameworks: LegalFramework[];
   relations: string[];
   categories: { id: string; name: string; description: string | null; framework: LegalFramework; asksDetail: boolean }[];
   /** Módulos del plan de la empresa que ve el denunciante. */
@@ -49,6 +51,8 @@ export interface ReporterView {
   acknowledgedAt: string | null;
   closedAt: string | null;
   isAnonymous: boolean;
+  /** La empresa habilitó el chat para esta denuncia (si no, solo recibe los avisos del equipo). */
+  chatEnabled: boolean;
   canReply: boolean;
   authenticatorEnabled: boolean;
   /** Sesión de 30 minutos para seguir operando sin volver a ingresar. */
