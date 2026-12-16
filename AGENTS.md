@@ -138,6 +138,44 @@ involucrado en un caso (conflicto de interés) no lo ve con ningún rol.
 - Documenta las funciones nuevas en `README.md` (y en `docs/seguridad-tecnica.md` si afectan la seguridad).
 - No subas `.env`, `storage/` ni datos reales. El repositorio es **público**.
 
+## Actualizar los servidores (EC2)
+
+Hay dos servidores y **cada uno usa archivos de compose distintos**: usar los de demo en producción deja el backend
+caído (502 en el login), porque no monta `certs/` de RDS. Guías completas: `docs/despliegue-aws-ec2.md`,
+`docs/despliegue-aws-cloudfront.md` y `docs/despliegue-demo-ec2.md`.
+
+En ambos: conectarse por SSM, `sudo su - ubuntu`, `cd /opt/canal`. **Nunca `sudo` con `git` ni `docker compose`**:
+deja archivos de root y luego fallan `git pull` («dubious ownership», «Permission denied») y la lectura de `.env`.
+Si `git pull` reclama cambios locales: `git fetch origin && git reset --hard origin/main` (no toca `.env`, `storage/`
+ni `certs/`; que `certs/` aparezca sin rastrear es normal, nunca se sube).
+
+**Producción** (RDS + S3, con o sin CloudFront según exista `ORIGIN_SECRET` en `.env`). Antes de migraciones nuevas,
+snapshot de RDS:
+
+```bash
+cd /opt/canal
+git pull
+if grep -q '^ORIGIN_SECRET=.' .env; then
+  F="-f docker-compose.prod.yml -f docker-compose.aws.yml -f docker-compose.cloudfront.yml"
+else
+  F="-f docker-compose.prod.yml -f docker-compose.aws.yml"
+fi
+docker compose $F up -d --build
+docker compose $F logs --tail=50 backend   # migraciones aplicadas, sin errores
+```
+
+**Demo** (PostgreSQL local en contenedor y Mailpit, sin RDS):
+
+```bash
+cd /opt/canal
+git pull
+docker compose -f docker-compose.prod.yml -f docker-compose.demo.yml up -d --build
+```
+
+Si los archivos quedaron de root: `sudo chown ubuntu:ubuntu /opt/canal /opt/canal/.env`,
+`sudo chown -R ubuntu:ubuntu /opt/canal/.git /opt/canal/Backend /opt/canal/Frontend /opt/canal/docs` y, para Docker
+sin sudo, `sudo usermod -aG docker ubuntu` (volver a entrar a la sesión).
+
 ## Entorno de desarrollo (Windows)
 
 - Git Bash falla con heredocs muy largos: para ediciones grandes usa archivos o las herramientas de edición.
