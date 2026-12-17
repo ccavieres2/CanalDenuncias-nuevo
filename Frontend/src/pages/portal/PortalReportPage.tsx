@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { Alert, Button, Field, Icon, Select } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
 import { usePortal } from "../../lib/portal";
-import { formatOccurred, todayIso } from "../../lib/ui-helpers";
+import { formatMonths, formatOccurred, todayIso } from "../../lib/ui-helpers";
 import { AuthenticatorSetup } from "./AuthenticatorSetup";
 import { formatRut, isValidRut } from "../../lib/rut";
 import { FRAMEWORKS, FRAMEWORK_ORDER } from "../../lib/roles";
@@ -480,7 +480,6 @@ export function PortalReportPage() {
       />
     );
 
-  const years = data.retentionMonths / 12;
   const namedInvolved = involved.filter((p) => p.name.trim());
 
   return (
@@ -1242,7 +1241,7 @@ export function PortalReportPage() {
                   </p>
                   <p>
                     <strong className="text-gray-800">Conservación:</strong>{" "}
-                    {years} {years === 1 ? "año" : "años"} desde el cierre del
+                    {formatMonths(data.retentionMonths)} desde el cierre del
                     caso. Luego la denuncia se anonimiza: se eliminan el
                     relato, los datos personales, los mensajes y los archivos,
                     y solo queda un registro estadístico.

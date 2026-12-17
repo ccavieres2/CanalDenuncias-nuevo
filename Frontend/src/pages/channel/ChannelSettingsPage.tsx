@@ -4,9 +4,12 @@ import { ApiError, api } from "../../lib/api";
 import { useChannel } from "../../lib/channel-context";
 import type { CaseRules, ChannelMember, ChannelMode } from "../../lib/channel-types";
 import { planHas } from "../../lib/plans";
+import { formatMonths } from "../../lib/ui-helpers";
 import { FRAMEWORKS, FRAMEWORK_ORDER, type LegalFramework, ROLES, hasScopedRole, rolesLabel } from "../../lib/roles";
 
-const RETENTION_OPTIONS = [24, 36, 60, 84, 120];
+/** Límites del plazo de conservación (los mismos que valida el backend). */
+const RETENTION_MIN = 12;
+const RETENTION_MAX = 240;
 
 const MODES: Record<ChannelMode, { title: string; badge: string; description: string; points: string[] }> = {
   simplified: {
@@ -83,6 +86,7 @@ export function ChannelSettingsPage() {
   }, [apiBase, token, logout]);
 
   const dirty = rules && saved && JSON.stringify(rules) !== JSON.stringify(saved);
+  const retentionInvalid = !!rules && (rules.retentionMonths < RETENTION_MIN || rules.retentionMonths > RETENTION_MAX);
   const candidates = members.filter((m) => m.is_active && hasScopedRole(m.roles));
   const setPlan = (patch: Partial<CaseRules["conflictPlan"]>) =>
     setRules((r) => (r ? { ...r, conflictPlan: { ...r.conflictPlan, ...patch } } : r));
@@ -127,7 +131,7 @@ export function ChannelSettingsPage() {
         title="Reglas de gestión"
         description="Cómo se organiza la gestión de las denuncias en tu empresa y por cuánto tiempo se conserva la información."
         actions={
-          <Button variant="primary" onClick={save} loading={saving} disabled={!dirty} className="w-full sm:w-auto">
+          <Button variant="primary" onClick={save} loading={saving} disabled={!dirty || retentionInvalid} className="w-full sm:w-auto">
             Guardar cambios
           </Button>
         }
@@ -317,20 +321,41 @@ export function ChannelSettingsPage() {
               title="Conservación de la información"
               description="Tiempo que se guardan las denuncias cerradas antes de anonimizarse, según la política de datos personales (Ley 21.719)."
             >
-              <div className="max-w-sm">
-                <Select
-                  aria-label="Tiempo de conservación"
-                  value={String(rules.retentionMonths)}
-                  onChange={(v) => setRules({ ...rules, retentionMonths: Number(v) })}
-                >
-                  {RETENTION_OPTIONS.map((m) => (
-                    <option key={m} value={m}>
-                      {m / 12} años{m === 60 ? " (recomendado)" : ""}
-                    </option>
-                  ))}
-                </Select>
-                <p className="mt-2 text-sm text-gray-500">Se cuenta desde el cierre de cada denuncia. Valídalo con tu área legal.</p>
+              <div className="grid max-w-sm grid-cols-2 gap-3">
+                <Field
+                  label="Años"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={20}
+                  value={String(Math.floor(rules.retentionMonths / 12))}
+                  onChange={(e) =>
+                    setRules({ ...rules, retentionMonths: Math.max(0, Math.min(20, Number(e.target.value) || 0)) * 12 + (rules.retentionMonths % 12) })
+                  }
+                />
+                <Field
+                  label="Meses"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={11}
+                  value={String(rules.retentionMonths % 12)}
+                  onChange={(e) =>
+                    setRules({
+                      ...rules,
+                      retentionMonths: Math.floor(rules.retentionMonths / 12) * 12 + Math.max(0, Math.min(11, Number(e.target.value) || 0)),
+                    })
+                  }
+                />
               </div>
+              {retentionInvalid ? (
+                <p className="mt-2 text-sm text-red-700">El plazo debe ser entre 1 y 20 años.</p>
+              ) : (
+                <p className="mt-2 text-sm text-gray-500">
+                  {formatMonths(rules.retentionMonths)} desde el cierre de cada denuncia. Define el plazo con tu área legal (entre
+                  1 y 20 años).
+                </p>
+              )}
             </Panel>
           </div>
 

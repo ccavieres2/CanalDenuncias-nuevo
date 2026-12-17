@@ -55,4 +55,13 @@ export function formatOccurred(value: string | null | undefined): string {
 }
 
 /** Hoy en formato AAAA-MM-DD (hora local), para el máximo de un calendario. */
+/** Plazo en meses como texto: «5 años», «2 años y 6 meses», «18 meses» → «1 año y 6 meses». */
+export function formatMonths(months: number): string {
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  const years = y ? `${y} ${y === 1 ? "año" : "años"}` : "";
+  const rest = m ? `${m} ${m === 1 ? "mes" : "meses"}` : "";
+  return [years, rest].filter(Boolean).join(" y ");
+}
+
 export const todayIso = () => new Date().toLocaleDateString("en-CA");

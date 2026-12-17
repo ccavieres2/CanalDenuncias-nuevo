@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Breadcrumbs, Icon, PageHeader, Panel } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
 import { useChannel } from "../../lib/channel-context";
+import { formatMonths } from "../../lib/ui-helpers";
 
 interface Resources {
   policy: string;
@@ -194,7 +195,7 @@ export function ResourcesPage() {
                 </div>
                 <div>
                   <dt className="text-gray-500">Conservación de la información</dt>
-                  <dd className="mt-1 font-medium text-gray-900">{data.retentionMonths / 12} años desde el cierre</dd>
+                  <dd className="mt-1 font-medium text-gray-900">{formatMonths(data.retentionMonths)} desde el cierre</dd>
                 </div>
                 {data.contactEmail && (
                   <div>
