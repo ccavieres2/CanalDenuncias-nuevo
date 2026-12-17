@@ -48,6 +48,9 @@ export interface ManagedAccount {
 
 export interface ClientAdmin extends ManagedAccount {
   role: "client_admin";
+  /** Consultor externo: acceso temporal que vence en access_expires_at. */
+  is_consultant: boolean;
+  access_expires_at: string | null;
 }
 
 export type TeamMember = ManagedAccount;

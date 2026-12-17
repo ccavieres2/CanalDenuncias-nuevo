@@ -33,7 +33,28 @@ type Pending =
   | { kind: "tenant-status" }
   | { kind: "admin-toggle"; admin: ClientAdmin }
   | { kind: "admin-password"; admin: ClientAdmin }
-  | { kind: "admin-mfa"; admin: ClientAdmin };
+  | { kind: "admin-mfa"; admin: ClientAdmin }
+  | { kind: "admin-renew"; admin: ClientAdmin };
+
+/** Días de acceso de un consultor externo (lo mismo que aplica el backend). */
+const CONSULTANT_DAYS = 15;
+const consultantExpired = (a: ClientAdmin) =>
+  !!a.access_expires_at && new Date(a.access_expires_at).getTime() <= Date.now();
+
+/** Etiqueta del consultor externo con su vencimiento. */
+function ConsultantBadge({ admin }: { admin: ClientAdmin }) {
+  if (!admin.is_consultant) return null;
+  const expired = consultantExpired(admin);
+  return (
+    <span
+      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+        expired ? "bg-gray-100 text-gray-700 ring-gray-500/15" : "bg-sky-50 text-sky-700 ring-sky-600/15"
+      }`}
+    >
+      {expired ? "Consultor externo · acceso vencido" : `Consultor externo · vence el ${formatDate(admin.access_expires_at)}`}
+    </span>
+  );
+}
 
 interface LocationState {
   flash?: string;
@@ -55,7 +76,7 @@ export function TenantDetailPage() {
     initial.credentials ? { title: "Credenciales del administrador inicial", credentials: initial.credentials } : null,
   );
   const [reloadKey, setReloadKey] = useState(0);
-  const [addingAdmin, setAddingAdmin] = useState(false);
+  const [addingAdmin, setAddingAdmin] = useState<false | "admin" | "consultant">(false);
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [changingPlan, setChangingPlan] = useState(false);
@@ -105,6 +126,11 @@ export function TenantDetailPage() {
 
   const isActive = tenant?.status === "active";
   const adminActions = (a: ClientAdmin) => [
+    {
+      label: `Renovar acceso por ${CONSULTANT_DAYS} días`,
+      onSelect: () => setPending({ kind: "admin-renew", admin: a }),
+      hidden: !a.is_consultant,
+    },
     { label: "Restablecer contraseña", onSelect: () => setPending({ kind: "admin-password", admin: a }) },
     {
       label: "Restablecer verificación en dos pasos",
@@ -263,11 +289,17 @@ export function TenantDetailPage() {
             counter={admins?.length}
             description="Usuarios con rol client_admin de esta empresa."
             actions={
-              <Button onClick={() => setAddingAdmin(true)}>
-                <Icon name="plus" />
-                <span className="hidden sm:inline">Agregar administrador</span>
-                <span className="sm:hidden">Agregar</span>
-              </Button>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button onClick={() => setAddingAdmin("consultant")}>
+                  <span className="hidden sm:inline">Acceso para consultor</span>
+                  <span className="sm:hidden">Consultor</span>
+                </Button>
+                <Button onClick={() => setAddingAdmin("admin")}>
+                  <Icon name="plus" />
+                  <span className="hidden sm:inline">Agregar administrador</span>
+                  <span className="sm:hidden">Agregar</span>
+                </Button>
+              </div>
             }
           >
             {admins === null ? (
@@ -301,7 +333,10 @@ export function TenantDetailPage() {
                             </div>
                           </td>
                           <td className={`${td} whitespace-normal`}>
-                            <AccountBadges account={a} />
+                            <div className="space-y-2">
+                              <AccountBadges account={a} />
+                              <ConsultantBadge admin={a} />
+                            </div>
                           </td>
                           <td className={`${td} text-gray-500`}>{formatDate(a.last_login_at, true)}</td>
                           <td className={`${td} w-px text-right`}>
@@ -321,7 +356,10 @@ export function TenantDetailPage() {
                         <p className="truncate font-medium text-gray-900">{a.name}</p>
                         <p className="truncate text-sm text-gray-500">{a.email}</p>
                         <div className="mt-2.5">
-                          <AccountBadges account={a} />
+                          <div className="space-y-2">
+                              <AccountBadges account={a} />
+                              <ConsultantBadge admin={a} />
+                            </div>
                         </div>
                         <p className="mt-2 text-xs text-gray-400">Último acceso: {formatDate(a.last_login_at, true)}</p>
                       </div>
@@ -368,6 +406,7 @@ export function TenantDetailPage() {
         <AddAdminModal
           token={token}
           slug={slug}
+          consultant={addingAdmin === "consultant"}
           onClose={() => setAddingAdmin(false)}
           onCreated={(admin, credentials) => {
             setAddingAdmin(false);
@@ -460,6 +499,22 @@ export function TenantDetailPage() {
           ) : (
             <p>Podrá volver a iniciar sesión con su contraseña y verificación en dos pasos actuales.</p>
           )}
+        </ConfirmModal>
+      )}
+
+      {pending?.kind === "admin-renew" && (
+        <ConfirmModal
+          title={`¿Renovar el acceso de ${pending.admin.name}?`}
+          confirmLabel="Renovar acceso"
+          onClose={() => setPending(null)}
+          onConfirm={async () => {
+            await api(`/admin/tenants/${slug}/admins/${pending.admin.id}/renew-access`, { method: "POST", token });
+            setFlash(`${pending.admin.name} tiene acceso por ${CONSULTANT_DAYS} días más.`);
+            setPending(null);
+            reload();
+          }}
+        >
+          <p>El acceso del consultor vencerá en {CONSULTANT_DAYS} días a partir de hoy.</p>
         </ConfirmModal>
       )}
 
@@ -582,11 +637,14 @@ function Empty() {
 function AddAdminModal({
   token,
   slug,
+  consultant,
   onClose,
   onCreated,
 }: {
   token: string;
   slug: string;
+  /** Consultor externo: client_admin con acceso temporal de CONSULTANT_DAYS días. */
+  consultant: boolean;
   onClose: () => void;
   onCreated: (admin: ClientAdmin, credentials: Credentials) => void;
 }) {
@@ -602,7 +660,7 @@ function AddAdminModal({
     setFields({});
     setLoading(true);
     try {
-      const res = await api<{ admin: ClientAdmin; credentials: Credentials }>(`/admin/tenants/${slug}/admins`, {
+      const res = await api<{ admin: ClientAdmin; credentials: Credentials }>(`/admin/tenants/${slug}/admins${consultant ? "/consultant" : ""}`, {
         method: "POST",
         token,
         body: { name, email },
@@ -617,8 +675,12 @@ function AddAdminModal({
 
   return (
     <Modal
-      title="Agregar administrador"
-      description="El usuario tendrá rol client_admin en esta empresa."
+      title={consultant ? "Acceso para consultor externo" : "Agregar administrador"}
+      description={
+        consultant
+          ? `Administrador del canal por ${CONSULTANT_DAYS} días, para asesorar a la empresa en su configuración. No ve denuncias.`
+          : "El usuario tendrá rol client_admin en esta empresa."
+      }
       onClose={onClose}
       footer={
         <>

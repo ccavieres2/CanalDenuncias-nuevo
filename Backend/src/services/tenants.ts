@@ -48,6 +48,9 @@ export interface ClientAdmin {
   created_at: Date;
   last_login_at: Date | null;
   mfa_enabled: boolean;
+  /** Consultor externo con acceso temporal (ver createConsultant en channel.ts). */
+  is_consultant: boolean;
+  access_expires_at: Date | null;
 }
 
 export interface NewAccount {
@@ -79,7 +82,7 @@ export const tenantAccounts = (t: Tenant): AccountStore => ({
 const TENANT_COLUMNS = `id, name, slug, db_name, db_host, db_port, status, plan_id, created_at, updated_at,
   legal_name, tax_id, contact_name, contact_email, contact_phone, notes`;
 const CLIENT_ADMIN_COLUMNS = `id, email, name, 'client_admin' AS role, is_active, must_change_password, created_at, last_login_at,
-  (totp_enabled_at IS NOT NULL) AS mfa_enabled`;
+  (totp_enabled_at IS NOT NULL) AS mfa_enabled, is_consultant, access_expires_at`;
 
 /** Campos editables de la ficha: nombre de la API → columna. */
 const PROFILE_FIELDS = {
@@ -319,10 +322,10 @@ export async function insertClientAdmin(
   }
 }
 
-/** Cuántos client_admin activos tiene la empresa (para no dejarla sin ninguno). */
+/** Cuántos client_admin activos tiene la empresa (para no dejarla sin ninguno). Un consultor no cuenta: su acceso vence. */
 export async function countActiveClientAdmins(tenant: Tenant): Promise<number> {
   const res = await tenantPool(tenant).query<{ count: string }>(
-    "SELECT count(*) FROM users WHERE 'client_admin' = ANY(roles) AND is_active",
+    "SELECT count(*) FROM users WHERE 'client_admin' = ANY(roles) AND is_active AND NOT is_consultant",
   );
   return Number(res.rows[0]!.count);
 }

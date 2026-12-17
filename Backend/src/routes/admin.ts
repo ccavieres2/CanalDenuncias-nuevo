@@ -10,6 +10,7 @@ import { sendCredentials } from "../services/notifications.js";
 import { generateTemporaryPassword } from "../services/passwords.js";
 import { getOverview, getSystemStatus } from "../services/system.js";
 import { listUsage, tenantUsage } from "../services/usage.js";
+import { CONSULTANT_DAYS, createConsultant, renewConsultant } from "../services/channel.js";
 import { createTeamMember, getTeamMember, listTeam } from "../services/team.js";
 import {
   SLUG_REGEX,
@@ -353,12 +354,47 @@ adminRouter.post("/tenants/:slug/admins", async (req, res) => {
   res.status(201).json({ admin, credentials: { ...credentials, emailSent } });
 });
 
+/**
+ * Consultor externo creado por BeeHives (asesoría a la empresa): misma cuenta temporal que crea el client_admin desde
+ * su panel, con acceso de CONSULTANT_DAYS días.
+ */
+adminRouter.post("/tenants/:slug/admins/consultant", async (req, res) => {
+  const tenant = await getTenantOr404(req.params.slug);
+  const { user, credentials } = await createConsultant(tenant, newAccountSchema.parse(req.body));
+  await audit(req, {
+    action: "user.consultant_created",
+    targetType: "client_admin",
+    targetId: user.id,
+    targetLabel: user.email,
+    tenantSlug: tenant.slug,
+    metadata: { days: CONSULTANT_DAYS, expiresAt: user.access_expires_at, byPlatform: true },
+  });
+  const admin = await getClientAdmin(tenant, user.id);
+  const emailSent = await sendCredentials(
+    { tenant, organization: tenant.name },
+    admin,
+    credentials.temporaryPassword,
+    `/${tenant.slug}/login`,
+    "created",
+  );
+  res.status(201).json({ admin, credentials: { ...credentials, emailSent } });
+});
+
+adminRouter.post("/tenants/:slug/admins/:id/renew-access", async (req, res) => {
+  const { tenant, admin, auditTarget } = await clientAdminTarget(req);
+  if (!admin.is_consultant) throw new HttpError(400, "Solo las cuentas de consultor externo tienen vencimiento");
+  await renewConsultant(tenant, admin.id);
+  const renewed = await getClientAdmin(tenant, admin.id);
+  await audit(req, { action: "user.consultant_renewed", ...auditTarget, metadata: { expiresAt: renewed.access_expires_at } });
+  res.json({ admin: renewed });
+});
+
 adminRouter.patch("/tenants/:slug/admins/:id", async (req, res) => {
   const { isActive } = activeSchema.parse(req.body);
   const { tenant, admin, auditTarget } = await clientAdminTarget(req);
   if (admin.is_active === isActive) return void res.json({ admin });
 
-  if (!isActive && (await countActiveClientAdmins(tenant)) <= 1) {
+  if (!isActive && !admin.is_consultant && (await countActiveClientAdmins(tenant)) <= 1) {
     throw new HttpError(409, "La empresa debe tener al menos un administrador activo");
   }
   await setAccountActive(tenantAccounts(tenant), admin.id, isActive);
