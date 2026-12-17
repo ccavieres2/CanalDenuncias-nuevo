@@ -110,10 +110,16 @@ export async function addReporterFile(tenant: Tenant, caseId: string, rawName: s
   let { mime } = detected;
   let body = original;
 
-  const anonymous = (
-    await tenantPool(tenant).query<{ is_anonymous: boolean }>("SELECT is_anonymous FROM cases WHERE id = $1", [caseId])
-  ).rows[0]?.is_anonymous;
-  if (anonymous === undefined) throw new HttpError(401, "Tu sesión expiró. Vuelve a ingresar.");
+  const row = (
+    await tenantPool(tenant).query<{ is_anonymous: boolean; files_enabled: boolean }>(
+      "SELECT is_anonymous, files_enabled FROM cases WHERE id = $1",
+      [caseId],
+    )
+  ).rows[0];
+  if (!row) throw new HttpError(401, "Tu sesión expiró. Vuelve a ingresar.");
+  // La empresa puede no recibir archivos para este tipo de denuncia (Reglas de gestión).
+  if (!row.files_enabled) throw new HttpError(409, "Este canal no recibe archivos para este tipo de denuncia.");
+  const anonymous = row.is_anonymous;
   if (anonymous) {
     const clean = await stripMetadata(detected.ext, mime, original);
     body = clean.body;

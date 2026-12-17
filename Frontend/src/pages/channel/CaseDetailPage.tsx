@@ -520,7 +520,7 @@ export function CaseDetailPage() {
             </Panel>
           )}
 
-          {((c.reporterChannel && planHas(plan, "evidence")) || data.files.length > 0) && (
+          {((c.reporterChannel && c.filesEnabled && planHas(plan, "evidence")) || data.files.length > 0) && (
             <CaseFilesPanel
               files={data.files}
               canDownload={data.canDownloadFiles}

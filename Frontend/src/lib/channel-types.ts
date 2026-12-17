@@ -53,6 +53,8 @@ export interface CaseRules {
   conflictPlan: { substituteUserId: string | null; externalContact: string | null };
   /** Marcos legales con chat entre el equipo y el denunciante. */
   chatFrameworks: LegalFramework[];
+  /** Marcos legales en que el denunciante puede adjuntar archivos. */
+  fileFrameworks: LegalFramework[];
 }
 
 export interface ChannelOverview {

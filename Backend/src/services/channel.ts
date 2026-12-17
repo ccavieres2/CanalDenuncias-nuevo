@@ -105,6 +105,8 @@ export interface CaseRules {
   conflictPlan: ConflictPlan;
   /** Marcos legales con chat entre el equipo y el denunciante. Se guarda en cada denuncia al crearse. */
   chatFrameworks: LegalFramework[];
+  /** Marcos legales en que el denunciante puede adjuntar archivos (si el plan incluye evidencias). */
+  fileFrameworks: LegalFramework[];
 }
 
 export const ALL_FRAMEWORKS: LegalFramework[] = ["ley_karin", "ley_20393", "ley_21719", "internal"];
@@ -571,6 +573,7 @@ export async function getSettings(tenant: Tenant): Promise<{ portal: PortalSetti
       conflictPlan: { substituteUserId: null, externalContact: null, ...rules.conflictPlan },
       // Sin configurar: chat en todos los marcos (como funcionaba antes de ser opcional).
       chatFrameworks: rules.chatFrameworks ?? ALL_FRAMEWORKS,
+      fileFrameworks: rules.fileFrameworks ?? ALL_FRAMEWORKS,
     },
   };
 }

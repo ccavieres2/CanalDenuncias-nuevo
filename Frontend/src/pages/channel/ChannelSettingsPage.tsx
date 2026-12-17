@@ -3,6 +3,7 @@ import { Alert, Breadcrumbs, Button, Field, Icon, PageHeader, Panel, Select } fr
 import { ApiError, api } from "../../lib/api";
 import { useChannel } from "../../lib/channel-context";
 import type { CaseRules, ChannelMember, ChannelMode } from "../../lib/channel-types";
+import { planHas } from "../../lib/plans";
 import { FRAMEWORKS, FRAMEWORK_ORDER, type LegalFramework, ROLES, hasScopedRole, rolesLabel } from "../../lib/roles";
 
 const RETENTION_OPTIONS = [24, 36, 60, 84, 120];
@@ -86,14 +87,13 @@ export function ChannelSettingsPage() {
   const setPlan = (patch: Partial<CaseRules["conflictPlan"]>) =>
     setRules((r) => (r ? { ...r, conflictPlan: { ...r.conflictPlan, ...patch } } : r));
 
-  const toggleChat = (fw: LegalFramework) =>
+  /** Marca o desmarca un marco legal en una opción por tipo de denuncia (chat o archivos). */
+  const toggleFramework = (key: "chatFrameworks" | "fileFrameworks", fw: LegalFramework) =>
     setRules((r) =>
       r
         ? {
             ...r,
-            chatFrameworks: r.chatFrameworks.includes(fw)
-              ? r.chatFrameworks.filter((x) => x !== fw)
-              : FRAMEWORK_ORDER.filter((x) => x === fw || r.chatFrameworks.includes(x)),
+            [key]: r[key].includes(fw) ? r[key].filter((x) => x !== fw) : FRAMEWORK_ORDER.filter((x) => x === fw || r[key].includes(x)),
           }
         : r,
     );
@@ -255,7 +255,7 @@ export function ChannelSettingsPage() {
                       <input
                         type="checkbox"
                         checked={on}
-                        onChange={() => toggleChat(fw)}
+                        onChange={() => toggleFramework("chatFrameworks", fw)}
                         className="mt-0.5 size-4 accent-brand-navy"
                       />
                       <span>
@@ -274,6 +274,44 @@ export function ChannelSettingsPage() {
                 de contacto.
               </p>
             </Panel>
+
+            {planHas(plan, "evidence") && (
+              <Panel
+                title="Archivos del denunciante"
+                description="Elige en qué tipos de denuncia el denunciante puede adjuntar fotos, documentos, audios o videos desde el seguimiento. Aplica a las denuncias nuevas."
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {planFrameworks.map((fw) => {
+                    const on = rules.fileFrameworks.includes(fw);
+                    return (
+                      <label
+                        key={fw}
+                        className={`flex cursor-pointer items-start gap-3 rounded-lg p-3 ring-1 transition ring-inset ${
+                          on ? "bg-accent-soft ring-highlight/50" : "ring-line hover:bg-gray-50"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => toggleFramework("fileFrameworks", fw)}
+                          className="mt-0.5 size-4 accent-brand-navy"
+                        />
+                        <span>
+                          <span className="block text-sm font-medium text-gray-900">{FRAMEWORKS[fw].label}</span>
+                          <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">
+                            {on ? "Puede adjuntar archivos como evidencia." : "No puede adjuntar archivos."}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="mt-4 text-sm text-gray-500">
+                  Las evidencias suelen ser clave para investigar. Sin archivos, el denunciante solo puede describirlas en
+                  su relato o en los mensajes.
+                </p>
+              </Panel>
+            )}
 
             <Panel
               title="Conservación de la información"

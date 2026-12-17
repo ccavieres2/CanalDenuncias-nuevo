@@ -168,6 +168,7 @@ const caseRulesSchema = z.object({
       .nullable(),
   }),
   chatFrameworks: z.array(z.enum(["ley_karin", "ley_20393", "ley_21719", "internal"])).max(4),
+  fileFrameworks: z.array(z.enum(["ley_karin", "ley_20393", "ley_21719", "internal"])).max(4),
 });
 
 const idParam = (req: Request, what: string) => {

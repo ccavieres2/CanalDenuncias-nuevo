@@ -5,6 +5,7 @@ import { z } from "zod";
 import { HttpError } from "../errors.js";
 import type { TenantRole } from "./auth.js";
 import {
+  type CaseRules,
   type Category,
   type ChannelUser,
   type LegalFramework,
@@ -91,6 +92,8 @@ interface CaseRow {
   involved_user_ids: string[];
   /** Chat con el denunciante habilitado (según las reglas de la empresa al crearse la denuncia). */
   chat_enabled: boolean;
+  /** El denunciante puede adjuntar archivos (según las reglas de la empresa al crearse la denuncia). */
+  files_enabled: boolean;
   investigator_id: string | null;
   received_at: Date;
   due_at: Date | null;
@@ -706,6 +709,7 @@ function presentDetail(role: CaseRole, c: CaseRow, ctx: Ctx, milestones: Milesto
     resolvedBy: contentVisible ? userName(c.resolved_by) : null,
     reportApprovedAt: c.report_approved_at,
     chatEnabled: c.chat_enabled,
+    filesEnabled: c.files_enabled,
     authorityNotifiedAt: c.authority_notified_at,
     // Procedimiento: hitos legales, del flujo de la empresa y tareas del caso. El auditor ve estados, fechas y
     // extensiones (con su motivo), sin notas.
@@ -1703,7 +1707,7 @@ export async function registerCase(tenant: Tenant, userId: string, raw: unknown)
   );
   // Versión vigente del flujo de la empresa para este marco.
   await stampFlow(pool, res.rows[0]!.id, framework, receivedAt);
-  await stampChat(pool, res.rows[0]!.id, ctx.settings.caseRules.chatFrameworks.includes(framework));
+  await stampOptions(pool, res.rows[0]!.id, ctx.settings.caseRules, framework);
   await recordConflicts(tenant, { id: res.rows[0]!.id, code, category_id: category.id, involved_user_ids: conflicts.userIds }, conflicts);
   const actor = `${ctx.me.name} · ${ROLE_LABEL.case_manager}`;
   await pool.query(
@@ -1716,11 +1720,20 @@ export async function registerCase(tenant: Tenant, userId: string, raw: unknown)
 }
 
 /**
- * Chat con el denunciante: la opción vigente se guarda en la denuncia al crearse (como el flujo), para que cambiar
- * las reglas después no corte una conversación en curso.
+ * Chat y archivos del denunciante: la opción vigente se guarda en la denuncia al crearse (como el flujo), para que
+ * cambiar las reglas después no corte una conversación ni la entrega de evidencias en curso.
  */
-async function stampChat(db: pg.Pool | pg.PoolClient, caseId: string, enabled: boolean) {
-  if (!enabled) await db.query("UPDATE cases SET chat_enabled = false WHERE id = $1", [caseId]);
+async function stampOptions(
+  db: pg.Pool | pg.PoolClient,
+  caseId: string,
+  rules: Pick<CaseRules, "chatFrameworks" | "fileFrameworks">,
+  framework: LegalFramework,
+) {
+  const chat = rules.chatFrameworks.includes(framework);
+  const files = rules.fileFrameworks.includes(framework);
+  if (!chat || !files) {
+    await db.query("UPDATE cases SET chat_enabled = $2, files_enabled = $3 WHERE id = $1", [caseId, chat, files]);
+  }
 }
 
 /* ------------------------------------------------------------------ Portal del denunciante */
@@ -1748,6 +1761,7 @@ export async function getPublicPortal(tenant: Tenant) {
     retentionMonths: settings.caseRules.retentionMonths,
     // Marcos con chat: el portal no promete conversar con el equipo cuando la empresa no lo habilitó.
     chatFrameworks: settings.caseRules.chatFrameworks,
+    fileFrameworks: hasFeature(plan, "evidence") ? settings.caseRules.fileFrameworks : [],
     relations: REPORTER_RELATIONS,
     // Solo las categorías de los marcos legales que incluye el plan de la empresa.
     categories: categories
@@ -1887,7 +1901,7 @@ export async function submitReport(tenant: Tenant, raw: unknown): Promise<{ id: 
   );
   // Versión vigente del flujo de la empresa para este marco.
   await stampFlow(pool, res.rows[0]!.id, category.legal_framework, receivedAt);
-  await stampChat(pool, res.rows[0]!.id, caseRules.chatFrameworks.includes(category.legal_framework));
+  await stampOptions(pool, res.rows[0]!.id, caseRules, category.legal_framework);
   await recordConflicts(tenant, { id: res.rows[0]!.id, code, category_id: category.id, involved_user_ids: conflicts.userIds }, conflicts);
   await pool.query(
     "INSERT INTO case_events (case_id, actor_label, action, detail) VALUES ($1, 'Sistema', 'Denuncia recibida por el canal', $2)",
@@ -2035,8 +2049,8 @@ export async function getReporterView(tenant: Tenant, caseId: string) {
     // Sus propios archivos: los ve listados, pero no puede descargarlos ni borrarlos (quedan como evidencia).
     files: files.map((f) => ({ id: f.id, name: f.file_name, sizeBytes: f.size_bytes, createdAt: f.created_at })),
     // Módulos del plan: si no los incluye, el portal no los muestra (lo ya adjuntado se sigue listando).
-    evidenceEnabled: hasFeature(plan, "evidence"),
-    canUpload: hasFeature(plan, "evidence") && canUploadIn(c.status),
+    evidenceEnabled: hasFeature(plan, "evidence") && c.files_enabled,
+    canUpload: hasFeature(plan, "evidence") && c.files_enabled && canUploadIn(c.status),
     authenticatorAvailable: hasFeature(plan, "reporter_authenticator"),
     fileLimits: { ...FILE_LIMITS, extensions: ALLOWED_EXTENSIONS, used: files.length },
   };

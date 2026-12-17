@@ -21,6 +21,8 @@ export interface PublicPortal {
   retentionMonths: number;
   /** Marcos legales en que la empresa habilitó el chat con el denunciante. */
   chatFrameworks: LegalFramework[];
+  /** Marcos legales en que el denunciante puede adjuntar archivos (vacío si el plan no incluye evidencias). */
+  fileFrameworks: LegalFramework[];
   relations: string[];
   categories: { id: string; name: string; description: string | null; framework: LegalFramework; asksDetail: boolean }[];
   /** Módulos del plan de la empresa que ve el denunciante. */

@@ -253,6 +253,10 @@ Menú de cada rol (las rutas de otro rol redirigen al inicio):
   denunciante ve el estado y los **avisos** del equipo (los que se envían al registrar hitos o el cierre), pero no
   puede escribir, y el gestor e investigador no tienen la acción «Escribir al denunciante». El portal ajusta sus
   textos para no prometer conversación.
+- **Archivos del denunciante opcionales por marco legal** (Reglas de gestión → *Archivos del denunciante*,
+  `case_rules.fileFrameworks`, solo si el plan incluye evidencias): igual que el chat, la opción se guarda en cada
+  denuncia al crearse (`cases.files_enabled`). Sin archivos, el seguimiento no ofrece adjuntar y la API rechaza la
+  subida; lo ya adjuntado se sigue listando.
 - **El gestor no puede asignarse a sí mismo como investigador**, en ninguna modalidad.
 - **Acceso para consultor externo** (Usuarios → *Acceso para consultor*): un administrador de la empresa da acceso
   temporal (15 días, renovable) a alguien que le ayude a configurar el canal. Configura todo, pero no ve denuncias, no
