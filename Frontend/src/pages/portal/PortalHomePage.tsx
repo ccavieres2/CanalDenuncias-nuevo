@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Icon } from "../../components/ui";
 import { usePortal } from "../../lib/portal";
+import { PrivacyNotice } from "./PrivacyNotice";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
 
@@ -94,6 +95,8 @@ export function PortalHomePage() {
           </div>
         ))}
       </section>
+
+      <PrivacyNotice />
 
       {data.portal.allowAnonymous && (
         <details className="group rounded-2xl border border-line bg-white shadow-card">
