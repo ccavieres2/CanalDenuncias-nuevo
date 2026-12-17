@@ -254,6 +254,10 @@ Menú de cada rol (las rutas de otro rol redirigen al inicio):
   puede escribir, y el gestor e investigador no tienen la acción «Escribir al denunciante». El portal ajusta sus
   textos para no prometer conversación.
 - **El gestor no puede asignarse a sí mismo como investigador**, en ninguna modalidad.
+- **Acceso para consultor externo** (Usuarios → *Acceso para consultor*): un administrador de la empresa da acceso
+  temporal (15 días, renovable) a alguien que le ayude a configurar el canal. Configura todo, pero no ve denuncias, no
+  puede tener otros roles, no toca a los administradores, no cambia el correo saliente y las contraseñas de quienes
+  agrega solo llegan por correo. Al vencer se corta el acceso. Detalle en `docs/seguridad-tecnica.md` §5.
 - **Paquete para la DT** (Ley Karin, gestor): en los pasos «Aviso a la DT del inicio», «Envío del informe final» y
   «Derivación a la DT» aparece **Descargar para la DT (ZIP)** (`GET /cases/:id/dt-package`): el expediente en PDF (datos,
   relato, personas, plazos, trazabilidad, mensajes y evidencias con su SHA-256), las evidencias originales y un LEEME

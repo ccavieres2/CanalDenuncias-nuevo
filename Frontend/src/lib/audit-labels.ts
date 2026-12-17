@@ -39,6 +39,8 @@ export const AUDIT_ACTIONS: Record<string, { label: string; tone: AuditTone }> =
   "global_admin.password_reset": { label: "Restableció la contraseña de un miembro", tone: "warning" },
   "global_admin.mfa_reset": { label: "Restableció el 2FA de un miembro", tone: "warning" },
   "user.created": { label: "Creó un usuario", tone: "success" },
+  "user.consultant_created": { label: "Creó un acceso de consultor externo", tone: "warning" },
+  "user.consultant_renewed": { label: "Renovó el acceso de un consultor externo", tone: "warning" },
   "user.updated": { label: "Modificó un usuario", tone: "neutral" },
   "user.deactivated": { label: "Desactivó un usuario", tone: "warning" },
   "user.reactivated": { label: "Reactivó un usuario", tone: "success" },

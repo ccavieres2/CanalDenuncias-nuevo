@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { HttpError } from "../errors.js";
-import { findAccount, globalAccounts } from "../services/accounts.js";
+import { accessExpired, findAccount, globalAccounts } from "../services/accounts.js";
 import { type AccessPayload, type Role, verifyAccessToken } from "../services/auth.js";
 import { checkSameOrigin, requestToken } from "../services/session-cookie.js";
 import { type Tenant, tenantAccounts } from "../services/tenants.js";
@@ -21,7 +21,7 @@ declare global {
  * Exige una sesión válida cuyo rol activo (el elegido al ingresar) sea alguno de los
  * indicados. Los permisos dependen del rol activo; además se revisa en la base que:
  * - la persona siga teniendo ese rol (quitarle un rol corta ese acceso de inmediato),
- * - la cuenta siga activa (desactivar a alguien corta su acceso de inmediato),
+ * - la cuenta siga activa (desactivar a alguien corta su acceso de inmediato) y no haya vencido (consultor externo),
  * - la sesión sea posterior al último cambio/reseteo de contraseña,
  * - no tenga un cambio de contraseña pendiente (salvo en las rutas que lo permiten).
  */
@@ -44,6 +44,8 @@ export function requireRole(
     const store = req.tenant ? tenantAccounts(req.tenant) : globalAccounts;
     const account = await findAccount(store, payload.sub);
     if (!account?.is_active) throw new HttpError(401, "Tu sesión ya no es válida. Vuelve a iniciar sesión.", "session_revoked");
+    // Consultor externo: al vencer su plazo se corta también la sesión abierta.
+    if (accessExpired(account)) throw new HttpError(401, "Tu acceso temporal al canal venció.", "session_revoked");
     if ((payload.iat ?? 0) < Math.floor(account.password_changed_at.getTime() / 1000)) {
       throw new HttpError(401, "Tu sesión ya no es válida. Vuelve a iniciar sesión.", "session_revoked");
     }

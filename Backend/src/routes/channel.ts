@@ -9,7 +9,10 @@ import { brandingForAdmin, getBranding, setLogo, setPrimaryColor } from "../serv
 import { clearDemoCases, countDemoCases, seedDemoCases } from "../services/cases.js";
 import {
   type ChannelMode,
+  CONSULTANT_DAYS,
   countActiveAdmins,
+  createConsultant,
+  renewConsultant,
   hasScopedRole,
   roleCombinationError,
   createArea,
@@ -47,6 +50,11 @@ channelRouter.use(requireRole("client_admin"));
 // Correo saliente propio de la empresa (opcional; si no tiene, usa el de la plataforma).
 // Configurar un SMTP propio exige el módulo en el plan. Quitarlo (DELETE) siempre se permite.
 channelRouter.use("/mail", async (req, _res, next) => {
+  // Un consultor externo no cambia el servidor de correo: por ahí viajan las contraseñas temporales del equipo, y
+  // con un servidor propio podría leerlas. Puede probar el que configure la empresa.
+  if ((req.method === "PUT" || req.method === "DELETE") && (await actingAsConsultant(req))) {
+    throw new HttpError(403, "El servidor de correo lo configura un administrador de la empresa, no un consultor externo", "forbidden");
+  }
   if (req.method === "PUT" || req.method === "POST") await requireFeature(req.tenant!, "custom_smtp");
   next();
 });
@@ -173,7 +181,9 @@ const auditFor = (req: Request, input: Omit<AuditInput, "tenantSlug">) =>
 
 /* ------------------------------------------------------------------ Plan */
 
-const countActiveUsers = async (tenant: Tenant) => (await listUsers(tenant)).filter((u) => u.is_active).length;
+// Los consultores externos no ocupan cupos del plan: son apoyo temporal, no personas de la empresa.
+const countActiveUsers = async (tenant: Tenant) =>
+  (await listUsers(tenant)).filter((u) => u.is_active && !u.is_consultant).length;
 const countActiveCategories = async (tenant: Tenant) => (await listCategories(tenant)).filter((c) => c.is_active).length;
 
 /** Flujos editables, solo de los marcos que incluye el plan. */
@@ -208,12 +218,30 @@ channelRouter.delete("/demo-cases", async (req, res) => {
 
 /* ------------------------------------------------------------------ Usuarios */
 
-/** Usuario objetivo de una acción. Las acciones sobre la propia cuenta se hacen en "Mi cuenta". */
+/** ¿Quien actúa es un consultor externo? */
+const actingAsConsultant = async (req: Request) => (await getUser(req.tenant!, req.actor!.id)).is_consultant;
+
+/**
+ * Usuario objetivo de una acción. Las acciones sobre la propia cuenta se hacen en "Mi cuenta".
+ * Un consultor externo no puede actuar sobre los administradores de la empresa ni sobre otros consultores: así no
+ * puede quitarles el acceso ni tomar sus cuentas.
+ */
 async function targetUser(req: Request) {
   const user = await getUser(req.tenant!, idParam(req, "Usuario"));
   const self = user.id === req.actor!.id;
-  return { user, self, auditTarget: { targetType: "user" as const, targetId: user.id, targetLabel: user.email } };
+  const consultant = await actingAsConsultant(req);
+  if (consultant && !self && user.roles.includes("client_admin")) {
+    throw new HttpError(403, "Como consultor externo no puedes modificar a los administradores del canal", "forbidden");
+  }
+  return { user, self, consultant, auditTarget: { targetType: "user" as const, targetId: user.id, targetLabel: user.email } };
 }
+
+/**
+ * Credenciales para la respuesta. Si las emite un consultor externo, la contraseña temporal solo se envía por correo
+ * a la persona: así el consultor no puede entrar con la cuenta de un gestor y ver denuncias.
+ */
+const credentialsFor = (consultant: boolean, email: string, temporaryPassword: string, emailSent: boolean) =>
+  consultant ? { email, temporaryPassword: null, emailSent } : { email, temporaryPassword, emailSent };
 
 /** Valida la combinación de roles según la modalidad de la empresa. */
 async function ensureRoleCombination(req: Request, roles: readonly (typeof TENANT_ROLES)[number][]) {
@@ -237,13 +265,41 @@ channelRouter.post("/users", async (req, res) => {
   const input = newUserSchema.parse(req.body);
   await ensureRoleCombination(req, input.roles);
   await requireBelowLimit(req.tenant!, "max_users", await countActiveUsers(req.tenant!));
+  const consultant = await actingAsConsultant(req);
   const { user, credentials } = await createUser(req.tenant!, input);
   await auditFor(req, {
     action: "user.created",
     targetType: "user",
     targetId: user.id,
     targetLabel: user.email,
-    metadata: { roles: user.roles },
+    metadata: { roles: user.roles, ...(consultant ? { byConsultant: true } : {}) },
+  });
+  const emailSent = await sendCredentials(
+    { tenant: req.tenant!, organization: req.tenant!.name },
+    user,
+    credentials.temporaryPassword,
+    `/${req.tenant!.slug}/login`,
+    "created",
+  );
+  res.status(201).json({ user, credentials: credentialsFor(consultant, credentials.email, credentials.temporaryPassword, emailSent) });
+});
+
+/** Consultor externo: solo lo crea un administrador de la empresa (no otro consultor). */
+channelRouter.post("/users/consultant", async (req, res) => {
+  if (await actingAsConsultant(req)) throw new HttpError(403, "Un consultor externo no puede crear otros consultores", "forbidden");
+  const input = z
+    .object({
+      name: z.string().trim().min(2, "Mínimo 2 caracteres").max(120),
+      email: z.string().trim().toLowerCase().email("Email inválido"),
+    })
+    .parse(req.body);
+  const { user, credentials } = await createConsultant(req.tenant!, input);
+  await auditFor(req, {
+    action: "user.consultant_created",
+    targetType: "user",
+    targetId: user.id,
+    targetLabel: user.email,
+    metadata: { days: CONSULTANT_DAYS, expiresAt: user.access_expires_at },
   });
   const emailSent = await sendCredentials(
     { tenant: req.tenant!, organization: req.tenant!.name },
@@ -255,10 +311,24 @@ channelRouter.post("/users", async (req, res) => {
   res.status(201).json({ user, credentials: { ...credentials, emailSent } });
 });
 
+channelRouter.post("/users/:id/renew-access", async (req, res) => {
+  if (await actingAsConsultant(req)) throw new HttpError(403, "Un consultor externo no puede renovar accesos", "forbidden");
+  const { user, auditTarget } = await targetUser(req);
+  if (!user.is_consultant) throw new HttpError(400, "Solo las cuentas de consultor externo tienen vencimiento");
+  await renewConsultant(req.tenant!, user.id);
+  const renewed = await getUser(req.tenant!, user.id);
+  await auditFor(req, { action: "user.consultant_renewed", ...auditTarget, metadata: { expiresAt: renewed.access_expires_at } });
+  res.json({ user: renewed });
+});
+
 channelRouter.patch("/users/:id", async (req, res) => {
   const { isActive, ...changes } = updateUserSchema.parse(req.body);
   const { user, self, auditTarget } = await targetUser(req);
   const tenant = req.tenant!;
+  // Un consultor solo administra la configuración: nunca recibe otros roles ni un área.
+  if (user.is_consultant && ((changes.roles && !(changes.roles.length === 1 && changes.roles[0] === "client_admin")) || changes.areaId)) {
+    throw new HttpError(400, "Un consultor externo solo puede tener el rol de administrador del canal, sin área");
+  }
 
   if (self && isActive === false) throw new HttpError(409, "No puedes desactivarte a ti mismo");
   if (self && changes.roles && !changes.roles.includes("client_admin")) {
@@ -290,7 +360,7 @@ channelRouter.patch("/users/:id", async (req, res) => {
 });
 
 channelRouter.post("/users/:id/reset-password", async (req, res) => {
-  const { user, self, auditTarget } = await targetUser(req);
+  const { user, self, consultant, auditTarget } = await targetUser(req);
   if (self) throw new HttpError(409, "Para cambiar tu contraseña usa la sección Mi cuenta");
   const temporaryPassword = generateTemporaryPassword();
   await setPassword(tenantAccounts(req.tenant!), user.id, await hashPassword(temporaryPassword), true);
@@ -302,7 +372,7 @@ channelRouter.post("/users/:id/reset-password", async (req, res) => {
     `/${req.tenant!.slug}/login`,
     "reset",
   );
-  res.json({ credentials: { email: user.email, temporaryPassword, emailSent } });
+  res.json({ credentials: credentialsFor(consultant, user.email, temporaryPassword, emailSent) });
 });
 
 channelRouter.post("/users/:id/reset-mfa", async (req, res) => {

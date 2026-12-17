@@ -136,6 +136,15 @@ Aplica igual a la consola de la plataforma (global_admin) y al panel de cada emp
   cada petición, así que un cambio aplica de inmediato. Bajar de plan no borra datos ni corta la gestión de denuncias
   en curso (plazos legales).
 - Acciones sobre una denuncia en transacción con la fila bloqueada (`FOR UPDATE`), para evitar dobles cambios.
+- **Consultor externo** (`users.is_consultant`, `access_expires_at`): `client_admin` temporal que crea un
+  administrador de la empresa (Usuarios → *Acceso para consultor*) para ayudar a configurar el canal. Su acceso
+  vence en **15 días** (renovable solo por un administrador que no sea consultor); al vencer no puede iniciar sesión
+  ni recuperar la contraseña, y `requireRole` corta la sesión abierta. Para que no pueda llegar a las denuncias:
+  nunca tiene otros roles ni área; no puede actuar sobre administradores ni otros consultores, ni crear o renovar
+  consultores; las contraseñas temporales de quienes agregue o restablezca **no se le muestran** (solo van por correo
+  a la persona), y no puede cambiar el SMTP de la empresa (por ahí viajan esas contraseñas). No cuenta como
+  administrador para la regla de «al menos un administrador activo» ni ocupa cupos del plan. Todo queda en la
+  auditoría (`user.consultant_created`, `user.consultant_renewed`, `byConsultant` en los usuarios que crea).
 
 ---
 

@@ -35,11 +35,28 @@ import type { Credentials } from "../../lib/types";
 import { formatDate, initials } from "../../lib/ui-helpers";
 
 type Pending =
+  | { kind: "renew"; member: ChannelMember }
   | { kind: "toggle"; member: ChannelMember }
   | { kind: "reset-password"; member: ChannelMember }
   | { kind: "reset-mfa"; member: ChannelMember };
 
 const WARN = { styles: "bg-amber-50 text-amber-800 ring-amber-600/20", dot: "bg-amber-500" };
+const CONSULTANT = { styles: "bg-sky-50 text-sky-700 ring-sky-600/15", dot: "bg-sky-500" };
+const EXPIRED = { styles: "bg-gray-100 text-gray-700 ring-gray-500/15", dot: "bg-gray-400" };
+/** Días de acceso de un consultor externo (lo mismo que aplica el backend). */
+const CONSULTANT_DAYS = 15;
+
+const expired = (m: ChannelMember) => !!m.access_expires_at && new Date(m.access_expires_at).getTime() <= Date.now();
+
+/** Etiqueta del consultor externo con su vencimiento. */
+function ConsultantBadge({ member }: { member: ChannelMember }) {
+  if (!member.is_consultant) return null;
+  return expired(member) ? (
+    <Badge {...EXPIRED} label="Consultor externo · acceso vencido" />
+  ) : (
+    <Badge {...CONSULTANT} label={`Consultor externo · vence el ${formatDate(member.access_expires_at)}`} />
+  );
+}
 
 /** Categorías que la persona ve efectivamente: asignadas (o todas) y autorizadas para su área. */
 function effective(
@@ -66,6 +83,7 @@ export function ChannelUsersPage() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [issued, setIssued] = useState<{ title: string; credentials: Credentials } | null>(null);
   const [mode, setMode] = useState<ChannelMode>("complete");
+  const [inviting, setInviting] = useState(false);
 
   useEffect(() => {
     const onError = (err: unknown) => {
@@ -87,6 +105,19 @@ export function ChannelUsersPage() {
   }, [apiBase, token, logout, reloadKey]);
 
   const reload = () => setReloadKey((k) => k + 1);
+  // ¿Quien usa la pantalla es un consultor externo? (No crea consultores, no toca administradores.)
+  const meMember = members?.find((m) => m.id === me.id);
+  const iAmConsultant = !!meMember?.is_consultant;
+
+  /** Muestra la contraseña temporal; si la emitió un consultor, solo se envió por correo a la persona. */
+  const showCredentials = (title: string, credentials: Credentials, name: string) => {
+    if (credentials.temporaryPassword) return setIssued({ title, credentials });
+    setFlash(
+      credentials.emailSent
+        ? `Se envió la contraseña temporal por correo a ${name}.`
+        : `No se pudo enviar el correo a ${name}. Pide a un administrador de la empresa que le restablezca la contraseña.`,
+    );
+  };
   const activeCategories = useMemo(() => categories.filter((c) => c.is_active), [categories]);
 
   const q = query.trim().toLowerCase();
@@ -97,12 +128,20 @@ export function ChannelUsersPage() {
         (!q || m.name.toLowerCase().includes(q) || m.email.includes(q) || (m.area ?? "").toLowerCase().includes(q)),
     ) ?? [];
   const countByRole = (role: TenantRole) => members?.filter((m) => m.roles.includes(role) && m.is_active).length ?? 0;
-  const withoutArea = members?.filter((m) => m.is_active && !m.area_id) ?? [];
+  const withoutArea = members?.filter((m) => m.is_active && !m.area_id && !m.is_consultant) ?? [];
 
   const actionsFor = (m: ChannelMember) => {
     const self = m.id === me.id;
+    // Un consultor no actúa sobre administradores (el backend también lo impide).
+    const locked = iAmConsultant && !self && m.roles.includes("client_admin");
+    if (locked) return [];
     return [
-      { label: "Editar roles, área y categorías", onSelect: () => setEditing(m) },
+      { label: "Editar roles, área y categorías", onSelect: () => setEditing(m), hidden: m.is_consultant },
+      {
+        label: `Renovar acceso por ${CONSULTANT_DAYS} días`,
+        onSelect: () => setPending({ kind: "renew", member: m }),
+        hidden: !m.is_consultant || iAmConsultant,
+      },
       {
         label: "Restablecer contraseña",
         onSelect: () => setPending({ kind: "reset-password", member: m }),
@@ -142,12 +181,30 @@ export function ChannelUsersPage() {
         title="Usuarios y roles"
         description="Personas que participan en el canal. Una persona puede tener varios roles y elige con cuál trabajar al ingresar; el área y las categorías definen qué denuncias podrá ver."
         actions={
-          <Button variant="primary" onClick={() => setEditing("new")} className="w-full sm:w-auto">
-            <Icon name="plus" />
-            Agregar usuario
-          </Button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            {!iAmConsultant && (
+              <Button onClick={() => setInviting(true)} className="w-full sm:w-auto">
+                <Icon name="clock" />
+                Acceso para consultor
+              </Button>
+            )}
+            <Button variant="primary" onClick={() => setEditing("new")} className="w-full sm:w-auto">
+              <Icon name="plus" />
+              Agregar usuario
+            </Button>
+          </div>
         }
       />
+
+      {iAmConsultant && meMember?.access_expires_at && (
+        <div className="mb-6">
+          <Alert type="info">
+            Tienes un acceso temporal de consultor externo hasta el {formatDate(meMember.access_expires_at, true)}. Puedes
+            configurar el canal, pero no ver denuncias ni modificar a los administradores de la empresa. Las contraseñas
+            de las personas que agregues les llegan directamente por correo.
+          </Alert>
+        </div>
+      )}
 
       {(flash || error || withoutArea.length > 0) && (
         <div className="mb-6 space-y-3">
@@ -232,7 +289,9 @@ export function ChannelUsersPage() {
                           <td className={`${td} whitespace-normal`}>
                             <RoleChips roles={m.roles} />
                             <div className="mt-1.5">
-                              {m.area ? (
+                              {m.is_consultant ? (
+                                <ConsultantBadge member={m} />
+                              ) : m.area ? (
                                 <p className="text-gray-500">{m.area}</p>
                               ) : (
                                 <Badge {...WARN} label="Sin área" />
@@ -276,7 +335,7 @@ export function ChannelUsersPage() {
                         {m.area && <p className="mt-1.5 text-sm text-gray-500">{m.area}</p>}
                         <p className={`truncate text-xs ${s.warn ? "text-amber-700" : "text-gray-500"}`}>{s.text}</p>
                         <div className="mt-2.5 flex flex-wrap gap-2">
-                          {!m.area_id && <Badge {...WARN} label="Sin área" />}
+                          {m.is_consultant ? <ConsultantBadge member={m} /> : !m.area_id && <Badge {...WARN} label="Sin área" />}
                           <AccountBadges account={m} />
                         </div>
                       </div>
@@ -316,7 +375,7 @@ export function ChannelUsersPage() {
           onSaved={(result) => {
             setEditing(null);
             if (result.credentials) {
-              setIssued({ title: `Acceso creado para ${result.member.name}`, credentials: result.credentials });
+              showCredentials(`Acceso creado para ${result.member.name}`, result.credentials, result.member.name);
             } else {
               setFlash(`Se actualizó a ${result.member.name}.`);
             }
@@ -326,6 +385,36 @@ export function ChannelUsersPage() {
       )}
 
       {issued && <CredentialsModal {...issued} loginUrl={`/${tenant.slug}/login`} onClose={() => setIssued(null)} />}
+
+      {inviting && (
+        <ConsultantModal
+          onClose={() => setInviting(false)}
+          onCreated={(member, credentials) => {
+            setInviting(false);
+            setIssued({ title: `Acceso de consultor para ${member.name}`, credentials });
+            reload();
+          }}
+        />
+      )}
+
+      {pending?.kind === "renew" && (
+        <ConfirmModal
+          title="Renovar acceso del consultor"
+          confirmLabel={`Renovar ${CONSULTANT_DAYS} días`}
+          onClose={() => setPending(null)}
+          onConfirm={async () => {
+            await api(`${apiBase}/console/users/${pending.member.id}/renew-access`, { method: "POST", token });
+            setFlash(`Se renovó el acceso de ${pending.member.name} por ${CONSULTANT_DAYS} días.`);
+            setPending(null);
+            reload();
+          }}
+        >
+          <p>
+            <strong className="text-gray-900">{pending.member.name}</strong> podrá seguir configurando el canal durante{" "}
+            {CONSULTANT_DAYS} días más, contados desde hoy. Renuévalo solo si aún necesitas su ayuda.
+          </p>
+        </ConfirmModal>
+      )}
 
       {pending?.kind === "toggle" && (
         <ConfirmModal
@@ -371,7 +460,7 @@ export function ChannelUsersPage() {
               `${apiBase}/console/users/${pending.member.id}/reset-password`,
               { method: "POST", token },
             );
-            setIssued({ title: `Nueva contraseña para ${pending.member.name}`, credentials: res.credentials });
+            showCredentials(`Nueva contraseña para ${pending.member.name}`, res.credentials, pending.member.name);
             setPending(null);
             reload();
           }}
@@ -769,5 +858,73 @@ function RoleChips({ roles }: { roles: TenantRole[] }) {
         </span>
       ))}
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Acceso de consultor externo */
+
+function ConsultantModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (member: ChannelMember, credentials: Credentials) => void;
+}) {
+  const { token, apiBase } = useChannel();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      const res = await api<{ user: ChannelMember; credentials: Credentials }>(`${apiBase}/console/users/consultant`, {
+        method: "POST",
+        token,
+        body: { name, email },
+      });
+      onCreated(res.user, res.credentials);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Error inesperado");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Acceso para consultor externo"
+      description={`Para que alguien de confianza te ayude a configurar el canal. El acceso vence en ${CONSULTANT_DAYS} días.`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button variant="primary" type="submit" form="consultant-form" loading={saving}>
+            Crear acceso
+          </Button>
+        </>
+      }
+    >
+      <form id="consultant-form" onSubmit={submit} className="space-y-5">
+        {error && <Alert>{error}</Alert>}
+        <Field label="Nombre" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+        <Field label="Correo" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <ul className="space-y-2 rounded-lg bg-gray-50 px-4 py-3.5 text-sm text-gray-600 ring-1 ring-gray-200/70 ring-inset">
+          {[
+            "Podrá configurar usuarios, áreas, categorías, portal, marca y flujos.",
+            "No podrá ver denuncias ni recibir roles que las vean, ni modificar a los administradores.",
+            "No podrá cambiar el servidor de correo. Las contraseñas de quienes agregue les llegan por correo.",
+            `Su acceso se corta solo en ${CONSULTANT_DAYS} días; puedes renovarlo o desactivarlo antes. Todo queda en la auditoría.`,
+          ].map((t) => (
+            <li key={t} className="flex gap-2">
+              <Icon name="check" className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              {t}
+            </li>
+          ))}
+        </ul>
+      </form>
+    </Modal>
   );
 }

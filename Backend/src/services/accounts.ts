@@ -29,7 +29,13 @@ export interface Account {
   totp_enabled_at: Date | null;
   totp_last_step: string | null;
   recovery_codes: string[];
+  /** Vencimiento del acceso (cuentas de consultor externo); null = sin vencimiento. */
+  access_expires_at: Date | null;
 }
+
+/** ¿El acceso de la cuenta ya venció? */
+export const accessExpired = (account: Pick<Account, "access_expires_at">) =>
+  account.access_expires_at !== null && account.access_expires_at.getTime() <= Date.now();
 
 export const issuerFor = (organization?: string) =>
   organization ? `${config.mfaIssuer} (${organization})` : config.mfaIssuer;
@@ -40,12 +46,14 @@ export const globalAccounts: AccountStore = { pool: globalPool, table: "global_a
 // global_admins no tiene columna de roles: su único rol es global_admin.
 const accountColumns = (store: AccountStore) => `id, email, name, password_hash, is_active, must_change_password,
   password_changed_at, totp_secret, totp_enabled_at, totp_last_step, recovery_codes,
-  ${store.table === "users" ? "roles, last_role" : "ARRAY['global_admin'] AS roles, NULL AS last_role"}`;
+  ${store.table === "users" ? "roles, last_role, access_expires_at" : "ARRAY['global_admin'] AS roles, NULL AS last_role, NULL::timestamptz AS access_expires_at"}`;
 
 /** Cuenta activa por email (para el login). */
 export async function findAccountByEmail(store: AccountStore, email: string): Promise<Account | undefined> {
   const res = await store.pool.query<Account>(
-    `SELECT ${accountColumns(store)} FROM ${store.table} WHERE lower(email) = $1 AND is_active`,
+    // Una cuenta de consultor vencida no puede ingresar ni recuperar su contraseña.
+    `SELECT ${accountColumns(store)} FROM ${store.table} WHERE lower(email) = $1 AND is_active
+       ${store.table === "users" ? "AND (access_expires_at IS NULL OR access_expires_at > now())" : ""}`,
     [email],
   );
   return res.rows[0];

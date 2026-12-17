@@ -14,6 +14,9 @@ export interface ChannelMember {
   category_ids: string[];
   created_at: string;
   last_login_at: string | null;
+  /** Consultor externo: solo administra la configuración, con acceso que vence. */
+  is_consultant: boolean;
+  access_expires_at: string | null;
 }
 
 export interface Category {

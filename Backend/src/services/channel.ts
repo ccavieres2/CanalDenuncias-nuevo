@@ -53,6 +53,9 @@ export interface ChannelUser {
   category_ids: string[];
   created_at: Date;
   last_login_at: Date | null;
+  /** Consultor externo: solo administra la configuración, por un plazo limitado. */
+  is_consultant: boolean;
+  access_expires_at: Date | null;
 }
 
 export interface Category {
@@ -107,6 +110,7 @@ export interface CaseRules {
 export const ALL_FRAMEWORKS: LegalFramework[] = ["ley_karin", "ley_20393", "ley_21719", "internal"];
 
 const USER_COLUMNS = `u.id, u.email, u.name, u.roles, u.area_id, a.name AS area, u.is_active, u.must_change_password,
+  u.is_consultant, u.access_expires_at,
   (u.totp_enabled_at IS NOT NULL) AS mfa_enabled, u.all_categories, u.created_at, u.last_login_at,
   COALESCE((SELECT array_agg(uc.category_id) FROM user_categories uc WHERE uc.user_id = u.id), '{}') AS category_ids`;
 const USER_FROM = "users u LEFT JOIN areas a ON a.id = u.area_id";
@@ -345,6 +349,40 @@ export async function createUser(
   }
 }
 
+/** Días de acceso de un consultor externo (al crearlo o renovarlo). */
+export const CONSULTANT_DAYS = 15;
+
+/**
+ * Consultor externo: administrador del canal con acceso temporal, para ayudar a la empresa a configurarlo. Solo
+ * tiene el rol client_admin (nunca roles que vean denuncias), sin área, y su acceso vence en CONSULTANT_DAYS días.
+ */
+export async function createConsultant(
+  tenant: Tenant,
+  input: { name: string; email: string },
+): Promise<{ user: ChannelUser; credentials: IssuedCredentials }> {
+  const temporaryPassword = generateTemporaryPassword();
+  const hash = await hashPassword(temporaryPassword);
+  try {
+    const res = await tenantPool(tenant).query<{ id: string }>(
+      `INSERT INTO users (email, name, password_hash, roles, area_id, must_change_password, is_consultant, access_expires_at)
+       VALUES ($1, $2, $3, '{client_admin}', NULL, true, true, now() + make_interval(days => $4)) RETURNING id`,
+      [input.email, input.name, hash, CONSULTANT_DAYS],
+    );
+    return { user: await getUser(tenant, res.rows[0]!.id), credentials: { email: input.email, temporaryPassword } };
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new HttpError(409, `Ya existe un usuario con el email ${input.email}`);
+    throw err;
+  }
+}
+
+/** Renueva el acceso de un consultor por CONSULTANT_DAYS días desde hoy. */
+export async function renewConsultant(tenant: Tenant, id: string): Promise<void> {
+  await tenantPool(tenant).query(
+    "UPDATE users SET access_expires_at = now() + make_interval(days => $2) WHERE id = $1 AND is_consultant",
+    [id, CONSULTANT_DAYS],
+  );
+}
+
 export type UserChanges = Partial<Pick<NewChannelUser, "name" | "roles" | "areaId" | "allCategories" | "categoryIds">>;
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
@@ -404,7 +442,8 @@ export async function updateUser(tenant: Tenant, id: string, changes: UserChange
 
 export async function countActiveAdmins(tenant: Tenant): Promise<number> {
   const res = await tenantPool(tenant).query<{ count: string }>(
-    "SELECT count(*) FROM users WHERE 'client_admin' = ANY(roles) AND is_active",
+    // Los consultores externos no cuentan: la empresa nunca debe quedar administrada solo por alguien temporal.
+    "SELECT count(*) FROM users WHERE 'client_admin' = ANY(roles) AND is_active AND NOT is_consultant",
   );
   return Number(res.rows[0]!.count);
 }

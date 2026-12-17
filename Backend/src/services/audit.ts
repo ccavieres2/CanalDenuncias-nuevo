@@ -37,6 +37,8 @@ export type AuditAction =
   | "global_admin.mfa_reset"
   // Acciones del client_admin dentro de su empresa
   | "user.created"
+  | "user.consultant_created"
+  | "user.consultant_renewed"
   | "user.updated"
   | "user.deactivated"
   | "user.reactivated"
