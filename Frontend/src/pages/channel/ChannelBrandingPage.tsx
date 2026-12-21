@@ -166,10 +166,7 @@ export function ChannelBrandingPage() {
               <div className="overflow-hidden rounded-xl ring-1 ring-line" style={valid && readable ? brandStyle(color) : undefined}>
                 <div className="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
                   {branding.logoUrl && <img src={branding.logoUrl} alt="" className="h-8 w-auto max-w-[110px] object-contain" />}
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-gray-900">{tenant.name}</span>
-                    <span className="block text-xs text-gray-500">Canal de denuncias</span>
-                  </span>
+                  <span className="min-w-0 truncate text-base font-semibold text-gray-900">{tenant.name}</span>
                 </div>
                 <div className="space-y-3 bg-canvas px-4 py-5">
                   <div className="rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-white">Hacer una denuncia</div>
