@@ -17,6 +17,7 @@ interface ConsultantTenant {
   slug: string;
   name: string;
   expiresAt: string;
+  logoUrl: string | null;
 }
 
 /**
@@ -113,7 +114,15 @@ export function ConsultantHomePage() {
             <ul className="divide-y divide-line-soft">
               {tenants.map((t) => (
                 <li key={t.slug} className="flex flex-wrap items-center gap-4 px-5 py-4 sm:px-6">
-                  <Avatar label={initials(t.name)} className="size-10 text-xs" />
+                  {t.logoUrl ? (
+                    <img
+                      src={t.logoUrl}
+                      alt={t.name}
+                      className="size-10 shrink-0 rounded-lg border border-line-soft bg-white object-contain p-1"
+                    />
+                  ) : (
+                    <Avatar label={initials(t.name)} className="size-10 text-xs" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-gray-900">{t.name}</p>
                     <p className="text-sm text-gray-500">Acceso hasta el {formatDate(t.expiresAt)}</p>

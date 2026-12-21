@@ -3,6 +3,7 @@ import { HttpError } from "../errors.js";
 import { requireRole } from "../middleware/auth.js";
 import { consultantAccounts, findAccount } from "../services/accounts.js";
 import { audit } from "../services/audit.js";
+import { publicBranding } from "../services/branding.js";
 import { signAccessToken } from "../services/auth.js";
 import { hasActiveGrant, listConsultantTenants } from "../services/consultants.js";
 import { CONSULTANT_SESSION, issueSession } from "../services/session-cookie.js";
@@ -54,7 +55,16 @@ consultantRouter.use(requireRole("consultant"));
 /** Empresas a las que tiene acceso vigente. */
 consultantRouter.get("/tenants", async (req, res) => {
   const tenants = await listConsultantTenants(req.actor!.id);
-  res.json({ tenants: tenants.map((t) => ({ slug: t.slug, name: t.name, expiresAt: t.expires_at })) });
+  // Logo de cada empresa para reconocerla en la lista; si una base no responde, la tarjeta queda con sus iniciales.
+  const logos = await Promise.all(
+    tenants.map(async (t) => {
+      const tenant = await findTenantBySlug(t.slug).catch(() => null);
+      return tenant ? (await publicBranding(tenant).catch(() => null))?.logoUrl ?? null : null;
+    }),
+  );
+  res.json({
+    tenants: tenants.map((t, i) => ({ slug: t.slug, name: t.name, expiresAt: t.expires_at, logoUrl: logos[i] })),
+  });
 });
 
 /** Entra a una empresa: abre la sesión de esa empresa (su cookie) y lo registra en su auditoría. */
