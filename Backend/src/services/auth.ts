@@ -5,7 +5,8 @@ import { config } from "../config.js";
 /** Roles de una empresa. Solo client_admin configura el canal; el resto gestionará denuncias. */
 export const TENANT_ROLES = ["client_admin", "case_manager", "investigator", "resolver", "auditor"] as const;
 export type TenantRole = (typeof TENANT_ROLES)[number];
-export type Role = "global_admin" | TenantRole;
+/** consultant: cuenta global de consultor BeeHives (solo su portal; en una empresa trabaja como client_admin). */
+export type Role = "global_admin" | "consultant" | TenantRole;
 
 /** Rol por defecto al iniciar sesión: el último usado si aún lo tiene; si no, el primero en este orden. */
 export function defaultRole(roles: readonly Role[], lastRole: string | null): Role {

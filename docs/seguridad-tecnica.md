@@ -137,8 +137,7 @@ Aplica igual a la consola de la plataforma (global_admin) y al panel de cada emp
   en curso (plazos legales).
 - Acciones sobre una denuncia en transacción con la fila bloqueada (`FOR UPDATE`), para evitar dobles cambios.
 - **Consultor externo** (`users.is_consultant`, `access_expires_at`): `client_admin` temporal que crea un
-  administrador de la empresa (Usuarios → *Acceso para consultor*) o un `global_admin` desde la consola
-  (`POST /api/admin/tenants/:slug/admins/consultant`, metadata `byPlatform`) para ayudar a configurar el canal. Su
+  administrador de la empresa (Usuarios → *Acceso para consultor*) para ayudar a configurar el canal. Su
   acceso vence en **15 días** (renovable solo por un administrador que no sea consultor o desde la consola); al vencer no puede iniciar sesión
   ni recuperar la contraseña, y `requireRole` corta la sesión abierta. Para que no pueda llegar a las denuncias:
   nunca tiene otros roles ni área; no puede actuar sobre administradores ni otros consultores, ni crear o renovar
@@ -146,6 +145,20 @@ Aplica igual a la consola de la plataforma (global_admin) y al panel de cada emp
   a la persona), y no puede cambiar el SMTP de la empresa (por ahí viajan esas contraseñas). No cuenta como
   administrador para la regla de «al menos un administrador activo» ni ocupa cupos del plan. Todo queda en la
   auditoría (`user.consultant_created`, `user.consultant_renewed`, `byConsultant` en los usuarios que crea).
+- **Consultor BeeHives** (cuenta global): una cuenta por persona en `canal_global.consultants` (contraseña, 2FA y
+  recuperación propias, cookie `cd_consultant` con `Path=/api/consultant`) y un acceso por empresa en
+  `consultant_grants` (vence a los 15 días, se revoca con `revoked_at`). Al entrar a una empresa
+  (`POST /api/consultant/tenants/:slug/enter`) se emite la sesión **de esa empresa** (`cd_t_<slug>`, rol
+  `client_admin`) y se registra `auth.login` con `method: consultant` en su auditoría. En la empresa existe un
+  registro espejo en `users` con el mismo id (`external_consultant = true`, contraseña aleatoria que nadie conoce):
+  así la auditoría, las referencias y las restricciones del consultor externo aplican igual. El espejo **no puede
+  iniciar sesión ni recuperar la contraseña por la empresa** (`findAccountByEmail` lo excluye) ni cambiar contraseña
+  o 2FA desde ella. En **cada petición** `requireRole` verifica además en la base global que la cuenta siga activa,
+  que la sesión sea posterior a su último cambio de contraseña y que el acceso a esa empresa siga vigente: revocar,
+  vencer, desactivar la cuenta o restablecer su contraseña corta de inmediato las sesiones abiertas. La empresa ve al
+  consultor en Usuarios y puede renovar o revocar su acceso, pero no editar su cuenta. El token de consultor no sirve
+  en la consola ni el de la consola en el portal (se valida rol y ámbito). Auditoría: `consultant.created`,
+  `consultant.access_granted`, `consultant.access_renewed`, `consultant.access_revoked`, `consultant.deactivated`…
 
 ---
 

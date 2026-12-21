@@ -1,7 +1,8 @@
 import type { RequestHandler } from "express";
 import { HttpError } from "../errors.js";
-import { accessExpired, findAccount, globalAccounts } from "../services/accounts.js";
+import { accessExpired, consultantAccounts, findAccount, globalAccounts } from "../services/accounts.js";
 import { type AccessPayload, type Role, verifyAccessToken } from "../services/auth.js";
+import { consultantSessionError } from "../services/consultants.js";
 import { checkSameOrigin, requestToken } from "../services/session-cookie.js";
 import { type Tenant, tenantAccounts } from "../services/tenants.js";
 
@@ -12,6 +13,8 @@ declare global {
       /** Usuario autenticado (para auditoría y respuestas). */
       actor?: { id: string; email: string; name: string; role: Role };
       tenant?: Tenant;
+      /** La petición es del portal de consultores (/api/consultant). */
+      consultantPortal?: boolean;
     }
   }
 }
@@ -36,18 +39,25 @@ export function requireRole(
     if (!found || !payload) throw new HttpError(401, "No autenticado");
     // La cookie viaja sola: se exige que la petición venga de esta misma aplicación (CSRF).
     if (found.via === "cookie") checkSameOrigin(req);
-    // Un token de empresa no sirve en la consola global, ni en otra empresa, ni al revés.
-    if (req.tenant ? payload.tenant !== req.tenant.slug : payload.role !== "global_admin") {
+    // Un token de empresa no sirve en la consola global ni en el portal de consultores, ni en otra empresa, ni al
+    // revés; y uno de consultor no sirve en la consola (ni uno de la consola en el portal de consultores).
+    const portal = req.consultantPortal ? "consultant" : "global_admin";
+    if (req.tenant ? payload.tenant !== req.tenant.slug : payload.tenant !== undefined || payload.role !== portal) {
       throw new HttpError(403, "No autorizado");
     }
 
-    const store = req.tenant ? tenantAccounts(req.tenant) : globalAccounts;
+    const store = req.tenant ? tenantAccounts(req.tenant) : req.consultantPortal ? consultantAccounts : globalAccounts;
     const account = await findAccount(store, payload.sub);
     if (!account?.is_active) throw new HttpError(401, "Tu sesión ya no es válida. Vuelve a iniciar sesión.", "session_revoked");
     // Consultor externo: al vencer su plazo se corta también la sesión abierta.
     if (accessExpired(account)) throw new HttpError(401, "Tu acceso temporal al canal venció.", "session_revoked");
     if ((payload.iat ?? 0) < Math.floor(account.password_changed_at.getTime() / 1000)) {
       throw new HttpError(401, "Tu sesión ya no es válida. Vuelve a iniciar sesión.", "session_revoked");
+    }
+    // Consultor BeeHives dentro de una empresa: además deben seguir vigentes su cuenta global y su acceso a ella.
+    if (req.tenant && account.external_consultant) {
+      const error = await consultantSessionError(req.tenant, account.id, payload.iat ?? 0);
+      if (error) throw new HttpError(401, error, "session_revoked");
     }
     const activeRole = payload.role;
     if (!account.roles.includes(activeRole)) {

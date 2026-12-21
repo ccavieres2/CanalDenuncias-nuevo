@@ -32,6 +32,7 @@ import {
   updateCategory,
   updateUser,
 } from "../services/channel.js";
+import { grantConsultant, revokeConsultant } from "../services/consultants.js";
 import { resetMfa } from "../services/mfa.js";
 import { sendCredentials } from "../services/notifications.js";
 import { generateTemporaryPassword } from "../services/passwords.js";
@@ -227,6 +228,9 @@ const actingAsConsultant = async (req: Request) => (await getUser(req.tenant!, r
  * Un consultor externo no puede actuar sobre los administradores de la empresa ni sobre otros consultores: así no
  * puede quitarles el acceso ni tomar sus cuentas.
  */
+/** La cuenta (nombre, correo, contraseña, 2FA) de un consultor BeeHives la administra BeeHives, no la empresa. */
+const EXTERNAL_ACCOUNT = "La cuenta de un consultor BeeHives la administra BeeHives: aquí solo puedes renovar o revocar su acceso";
+
 async function targetUser(req: Request) {
   const user = await getUser(req.tenant!, idParam(req, "Usuario"));
   const self = user.id === req.actor!.id;
@@ -316,6 +320,11 @@ channelRouter.post("/users/:id/renew-access", async (req, res) => {
   if (await actingAsConsultant(req)) throw new HttpError(403, "Un consultor externo no puede renovar accesos", "forbidden");
   const { user, auditTarget } = await targetUser(req);
   if (!user.is_consultant) throw new HttpError(400, "Solo las cuentas de consultor externo tienen vencimiento");
+  if (user.external_consultant) {
+    const expiresAt = await grantConsultant(req.tenant!, user.id, req.actor!.email);
+    await auditFor(req, { action: "consultant.access_renewed", ...auditTarget, targetType: "consultant", metadata: { expiresAt } });
+    return void res.json({ user: await getUser(req.tenant!, user.id) });
+  }
   await renewConsultant(req.tenant!, user.id);
   const renewed = await getUser(req.tenant!, user.id);
   await auditFor(req, { action: "user.consultant_renewed", ...auditTarget, metadata: { expiresAt: renewed.access_expires_at } });
@@ -326,6 +335,21 @@ channelRouter.patch("/users/:id", async (req, res) => {
   const { isActive, ...changes } = updateUserSchema.parse(req.body);
   const { user, self, auditTarget } = await targetUser(req);
   const tenant = req.tenant!;
+  // Consultor BeeHives: su cuenta es de BeeHives; la empresa solo otorga (reactiva) o revoca (desactiva) su acceso.
+  if (user.external_consultant) {
+    if (Object.values(changes).some((v) => v !== undefined)) throw new HttpError(400, EXTERNAL_ACCOUNT);
+    if (self) throw new HttpError(409, "No puedes revocar tu propio acceso");
+    if (isActive === true) await grantConsultant(tenant, user.id, req.actor!.email);
+    if (isActive === false) await revokeConsultant(tenant, user.id);
+    if (isActive !== undefined) {
+      await auditFor(req, {
+        action: isActive ? "consultant.access_granted" : "consultant.access_revoked",
+        ...auditTarget,
+        targetType: "consultant",
+      });
+    }
+    return void res.json({ user: await getUser(tenant, user.id) });
+  }
   // Un consultor solo administra la configuración: nunca recibe otros roles ni un área.
   if (user.is_consultant && ((changes.roles && !(changes.roles.length === 1 && changes.roles[0] === "client_admin")) || changes.areaId)) {
     throw new HttpError(400, "Un consultor externo solo puede tener el rol de administrador del canal, sin área");
@@ -363,6 +387,7 @@ channelRouter.patch("/users/:id", async (req, res) => {
 channelRouter.post("/users/:id/reset-password", async (req, res) => {
   const { user, self, consultant, auditTarget } = await targetUser(req);
   if (self) throw new HttpError(409, "Para cambiar tu contraseña usa la sección Mi cuenta");
+  if (user.external_consultant) throw new HttpError(409, EXTERNAL_ACCOUNT);
   const temporaryPassword = generateTemporaryPassword();
   await setPassword(tenantAccounts(req.tenant!), user.id, await hashPassword(temporaryPassword), true);
   await auditFor(req, { action: "user.password_reset", ...auditTarget });
@@ -379,6 +404,7 @@ channelRouter.post("/users/:id/reset-password", async (req, res) => {
 channelRouter.post("/users/:id/reset-mfa", async (req, res) => {
   const { user, self, auditTarget } = await targetUser(req);
   if (self) throw new HttpError(409, "No puedes restablecer tu propia verificación en dos pasos");
+  if (user.external_consultant) throw new HttpError(409, EXTERNAL_ACCOUNT);
   await resetMfa(tenantAccounts(req.tenant!), user.id);
   await auditFor(req, { action: "user.mfa_reset", ...auditTarget });
   res.json({ ok: true });

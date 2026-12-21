@@ -15,6 +15,7 @@ import {
   Modal,
   PageHeader,
   Panel,
+  Select,
   StatusIndicator,
   TextArea,
   td,
@@ -26,7 +27,7 @@ import { useAdmin } from "../lib/admin-context";
 import type { TenantUsage } from "../lib/usage";
 import { type Plan, usePlans } from "../lib/plans";
 import { ApiError, api } from "../lib/api";
-import type { AuditEvent, ClientAdmin, Credentials, Tenant, TenantProfile } from "../lib/types";
+import type { AuditEvent, ClientAdmin, Consultant, Credentials, Tenant, TenantProfile } from "../lib/types";
 import { buttonClass, formatDate, initials } from "../lib/ui-helpers";
 
 type Pending =
@@ -34,7 +35,8 @@ type Pending =
   | { kind: "admin-toggle"; admin: ClientAdmin }
   | { kind: "admin-password"; admin: ClientAdmin }
   | { kind: "admin-mfa"; admin: ClientAdmin }
-  | { kind: "admin-renew"; admin: ClientAdmin };
+  | { kind: "admin-renew"; admin: ClientAdmin }
+  | { kind: "admin-revoke"; admin: ClientAdmin };
 
 /** Días de acceso de un consultor externo (lo mismo que aplica el backend). */
 const CONSULTANT_DAYS = 15;
@@ -51,7 +53,8 @@ function ConsultantBadge({ admin }: { admin: ClientAdmin }) {
         expired ? "bg-gray-100 text-gray-700 ring-gray-500/15" : "bg-sky-50 text-sky-700 ring-sky-600/15"
       }`}
     >
-      {expired ? "Consultor externo · acceso vencido" : `Consultor externo · vence el ${formatDate(admin.access_expires_at)}`}
+      {admin.external_consultant ? "Consultor BeeHives" : "Consultor externo"}
+      {expired ? " · sin acceso vigente" : ` · vence el ${formatDate(admin.access_expires_at)}`}
     </span>
   );
 }
@@ -125,24 +128,39 @@ export function TenantDetailPage() {
   }
 
   const isActive = tenant?.status === "active";
-  const adminActions = (a: ClientAdmin) => [
-    {
-      label: `Renovar acceso por ${CONSULTANT_DAYS} días`,
-      onSelect: () => setPending({ kind: "admin-renew", admin: a }),
-      hidden: !a.is_consultant,
-    },
-    { label: "Restablecer contraseña", onSelect: () => setPending({ kind: "admin-password", admin: a }) },
-    {
-      label: "Restablecer verificación en dos pasos",
-      onSelect: () => setPending({ kind: "admin-mfa", admin: a }),
-      hidden: !a.mfa_enabled,
-    },
-    {
-      label: a.is_active ? "Desactivar acceso" : "Reactivar acceso",
-      onSelect: () => setPending({ kind: "admin-toggle", admin: a }),
-      danger: a.is_active,
-    },
-  ];
+  const adminActions = (a: ClientAdmin) =>
+    a.external_consultant
+      ? // Consultor BeeHives: su cuenta se administra en Consultores; aquí solo su acceso a esta empresa.
+        [
+          {
+            label: `${consultantExpired(a) ? "Devolver" : "Renovar"} acceso por ${CONSULTANT_DAYS} días`,
+            onSelect: () => setPending({ kind: "admin-renew", admin: a }),
+          },
+          {
+            label: "Revocar acceso",
+            onSelect: () => setPending({ kind: "admin-revoke", admin: a }),
+            danger: true,
+            hidden: consultantExpired(a),
+          },
+        ]
+      : [
+          {
+            label: `Renovar acceso por ${CONSULTANT_DAYS} días`,
+            onSelect: () => setPending({ kind: "admin-renew", admin: a }),
+            hidden: !a.is_consultant,
+          },
+          { label: "Restablecer contraseña", onSelect: () => setPending({ kind: "admin-password", admin: a }) },
+          {
+            label: "Restablecer verificación en dos pasos",
+            onSelect: () => setPending({ kind: "admin-mfa", admin: a }),
+            hidden: !a.mfa_enabled,
+          },
+          {
+            label: a.is_active ? "Desactivar acceso" : "Reactivar acceso",
+            onSelect: () => setPending({ kind: "admin-toggle", admin: a }),
+            danger: a.is_active,
+          },
+        ];
 
   return (
     <>
@@ -402,11 +420,23 @@ export function TenantDetailPage() {
         <CredentialsModal {...issued} loginUrl={`/${tenant.slug}/login`} onClose={() => setIssued(null)} />
       )}
 
-      {addingAdmin && (
+      {addingAdmin === "consultant" && tenant && (
+        <GrantConsultantModal
+          token={token}
+          tenant={tenant}
+          onClose={() => setAddingAdmin(false)}
+          onGranted={(admin) => {
+            setAddingAdmin(false);
+            setFlash(`${admin.name} tiene acceso a ${tenant.name} por ${CONSULTANT_DAYS} días.`);
+            reload();
+          }}
+        />
+      )}
+
+      {addingAdmin === "admin" && (
         <AddAdminModal
           token={token}
           slug={slug}
-          consultant={addingAdmin === "consultant"}
           onClose={() => setAddingAdmin(false)}
           onCreated={(admin, credentials) => {
             setAddingAdmin(false);
@@ -515,6 +545,26 @@ export function TenantDetailPage() {
           }}
         >
           <p>El acceso del consultor vencerá en {CONSULTANT_DAYS} días a partir de hoy.</p>
+        </ConfirmModal>
+      )}
+
+      {pending?.kind === "admin-revoke" && (
+        <ConfirmModal
+          title={`¿Revocar el acceso de ${pending.admin.name}?`}
+          confirmLabel="Revocar acceso"
+          danger
+          onClose={() => setPending(null)}
+          onConfirm={async () => {
+            await api(`/admin/tenants/${slug}/admins/${pending.admin.id}`, { method: "PATCH", token, body: { isActive: false } });
+            setFlash(`${pending.admin.name} ya no tiene acceso a esta empresa.`);
+            setPending(null);
+            reload();
+          }}
+        >
+          <p>
+            Perderá de inmediato el acceso a esta empresa, incluso si tiene una sesión abierta. Su cuenta de consultor y
+            sus accesos a otras empresas no cambian.
+          </p>
         </ConfirmModal>
       )}
 
@@ -637,14 +687,11 @@ function Empty() {
 function AddAdminModal({
   token,
   slug,
-  consultant,
   onClose,
   onCreated,
 }: {
   token: string;
   slug: string;
-  /** Consultor externo: client_admin con acceso temporal de CONSULTANT_DAYS días. */
-  consultant: boolean;
   onClose: () => void;
   onCreated: (admin: ClientAdmin, credentials: Credentials) => void;
 }) {
@@ -660,7 +707,7 @@ function AddAdminModal({
     setFields({});
     setLoading(true);
     try {
-      const res = await api<{ admin: ClientAdmin; credentials: Credentials }>(`/admin/tenants/${slug}/admins${consultant ? "/consultant" : ""}`, {
+      const res = await api<{ admin: ClientAdmin; credentials: Credentials }>(`/admin/tenants/${slug}/admins`, {
         method: "POST",
         token,
         body: { name, email },
@@ -675,12 +722,8 @@ function AddAdminModal({
 
   return (
     <Modal
-      title={consultant ? "Acceso para consultor externo" : "Agregar administrador"}
-      description={
-        consultant
-          ? `Administrador del canal por ${CONSULTANT_DAYS} días, para asesorar a la empresa en su configuración. No ve denuncias.`
-          : "El usuario tendrá rol client_admin en esta empresa."
-      }
+      title="Agregar administrador"
+      description="El usuario tendrá rol client_admin en esta empresa."
       onClose={onClose}
       footer={
         <>
@@ -708,6 +751,98 @@ function AddAdminModal({
           Se generará una contraseña temporal. Al ingresar deberá cambiarla y configurar la verificación en dos pasos.
         </p>
       </form>
+    </Modal>
+  );
+}
+
+/**
+ * Acceso de un consultor BeeHives a esta empresa por CONSULTANT_DAYS días. El consultor se crea una sola vez en
+ * Consultores y entra desde su portal (/consultor) eligiendo la empresa.
+ */
+function GrantConsultantModal({
+  token,
+  tenant,
+  onClose,
+  onGranted,
+}: {
+  token: string;
+  tenant: Tenant;
+  onClose: () => void;
+  onGranted: (admin: ClientAdmin) => void;
+}) {
+  const [consultants, setConsultants] = useState<Consultant[] | null>(null);
+  const [consultantId, setConsultantId] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    api<{ consultants: Consultant[] }>("/admin/consultants", { token })
+      .then((res) => setConsultants(res.consultants.filter((c) => c.is_active)))
+      .catch((err) => setError(err instanceof ApiError ? err.message : "Error inesperado"));
+  }, [token]);
+
+  async function grant() {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await api<{ admin: ClientAdmin }>(`/admin/tenants/${tenant.slug}/consultants`, {
+        method: "POST",
+        token,
+        body: { consultantId },
+      });
+      onGranted(res.admin);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Error inesperado");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Acceso para consultor"
+      description={`Podrá configurar el canal de ${tenant.name} durante ${CONSULTANT_DAYS} días, sin acceso a las denuncias. La empresa lo verá en Usuarios y puede revocarlo.`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="link" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button variant="primary" loading={loading} disabled={!consultantId} onClick={grant}>
+            Dar acceso
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        {consultants === null ? (
+          <p className="py-6 text-center text-sm text-gray-500 animate-loading">Cargando…</p>
+        ) : consultants.length === 0 ? (
+          <p className="text-sm text-gray-600">
+            No hay consultores activos. Créalos primero en{" "}
+            <Link to="/admin/consultants" className="font-medium text-highlight-text underline">
+              Consultores
+            </Link>
+            .
+          </p>
+        ) : (
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium text-gray-700">Consultor</span>
+            <Select value={consultantId} onChange={setConsultantId}>
+              <option value="">Elige un consultor…</option>
+              {consultants.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.email}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+        <p className="text-sm text-gray-500">
+          Si ya tenía acceso a esta empresa, se renueva por {CONSULTANT_DAYS} días desde hoy. Entra desde{" "}
+          <span className="font-medium text-gray-700">/consultor/login</span> con su cuenta de consultor.
+        </p>
+      </div>
     </Modal>
   );
 }

@@ -8,6 +8,7 @@ import { sendDeadlineReminders } from "./services/alerts.js";
 import { maintainAuditLog } from "./services/audit-maintenance.js";
 import { runRetention } from "./services/retention.js";
 import { adminRouter } from "./routes/admin.js";
+import { consultantRouter } from "./routes/consultant.js";
 import { tenantRouter } from "./routes/tenant.js";
 
 const app = express();
@@ -32,6 +33,7 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
 app.use("/api/admin", adminRouter);
+app.use("/api/consultant", consultantRouter);
 app.use("/api/t/:slug", tenantRouter);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Ruta no encontrada" });

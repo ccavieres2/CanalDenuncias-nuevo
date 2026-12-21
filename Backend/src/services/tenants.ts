@@ -51,6 +51,8 @@ export interface ClientAdmin {
   /** Consultor externo con acceso temporal (ver createConsultant en channel.ts). */
   is_consultant: boolean;
   access_expires_at: Date | null;
+  /** Consultor BeeHives (cuenta global con acceso temporal a esta empresa). */
+  external_consultant: boolean;
 }
 
 export interface NewAccount {
@@ -68,7 +70,7 @@ export interface IssuedCredentials {
 export const SLUG_REGEX = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/;
 /** Slugs que chocarían con rutas propias de la aplicación. */
 // «plataforma» es la carpeta de archivos de BeeHives (p. ej., auditoría archivada) en el almacenamiento.
-export const RESERVED_SLUGS = new Set(["admin", "api", "login", "logout", "www", "app", "static", "assets", "plataforma"]);
+export const RESERVED_SLUGS = new Set(["admin", "api", "login", "logout", "www", "app", "static", "assets", "plataforma", "consultor"]);
 
 export const tenantTarget = (t: Tenant): DbTarget => ({ host: t.db_host, port: t.db_port, database: t.db_name });
 export const tenantPool = (t: Tenant) => getTenantPool(tenantTarget(t));
@@ -76,13 +78,14 @@ export const tenantPool = (t: Tenant) => getTenantPool(tenantTarget(t));
 export const tenantAccounts = (t: Tenant): AccountStore => ({
   pool: tenantPool(t),
   table: "users",
+  resets: "password_resets",
   issuer: issuerFor(t.name),
 });
 
 const TENANT_COLUMNS = `id, name, slug, db_name, db_host, db_port, status, plan_id, created_at, updated_at,
   legal_name, tax_id, contact_name, contact_email, contact_phone, notes`;
 const CLIENT_ADMIN_COLUMNS = `id, email, name, 'client_admin' AS role, is_active, must_change_password, created_at, last_login_at,
-  (totp_enabled_at IS NOT NULL) AS mfa_enabled, is_consultant, access_expires_at`;
+  (totp_enabled_at IS NOT NULL) AS mfa_enabled, is_consultant, access_expires_at, external_consultant`;
 
 /** Campos editables de la ficha: nombre de la API → columna. */
 const PROFILE_FIELDS = {

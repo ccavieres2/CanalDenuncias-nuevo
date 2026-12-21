@@ -10,7 +10,9 @@ import { sendCredentials } from "../services/notifications.js";
 import { generateTemporaryPassword } from "../services/passwords.js";
 import { getOverview, getSystemStatus } from "../services/system.js";
 import { listUsage, tenantUsage } from "../services/usage.js";
-import { CONSULTANT_DAYS, createConsultant, renewConsultant } from "../services/channel.js";
+import { CONSULTANT_DAYS, renewConsultant } from "../services/channel.js";
+import { consultantAccounts } from "../services/accounts.js";
+import { createConsultant, getConsultant, grantConsultant, listConsultants, revokeConsultant } from "../services/consultants.js";
 import { createTeamMember, getTeamMember, listTeam } from "../services/team.js";
 import {
   SLUG_REGEX,
@@ -317,6 +319,8 @@ adminRouter.delete("/plans/:id", async (req, res) => {
 
 /* ------------------------------------------------------------------ Administradores de una empresa */
 
+const EXTERNAL_ACCOUNT = "La cuenta de un consultor BeeHives se administra en Consultores";
+
 async function clientAdminTarget(req: Request) {
   const tenant = await getTenantOr404(String(req.params.slug));
   const admin = await getClientAdmin(tenant, uuid(req.params.id, "Administrador"));
@@ -355,43 +359,52 @@ adminRouter.post("/tenants/:slug/admins", async (req, res) => {
 });
 
 /**
- * Consultor externo creado por BeeHives (asesoría a la empresa): misma cuenta temporal que crea el client_admin desde
- * su panel, con acceso de CONSULTANT_DAYS días.
+ * Acceso de un consultor BeeHives (cuenta global) a esta empresa por CONSULTANT_DAYS días. Si ya lo tenía, se renueva.
  */
-adminRouter.post("/tenants/:slug/admins/consultant", async (req, res) => {
+adminRouter.post("/tenants/:slug/consultants", async (req, res) => {
   const tenant = await getTenantOr404(req.params.slug);
-  const { user, credentials } = await createConsultant(tenant, newAccountSchema.parse(req.body));
+  const { consultantId } = z.object({ consultantId: z.uuid("Elige un consultor") }).parse(req.body);
+  const expiresAt = await grantConsultant(tenant, consultantId, req.actor!.email);
+  const admin = await getClientAdmin(tenant, consultantId);
   await audit(req, {
-    action: "user.consultant_created",
-    targetType: "client_admin",
-    targetId: user.id,
-    targetLabel: user.email,
+    action: "consultant.access_granted",
+    targetType: "consultant",
+    targetId: admin.id,
+    targetLabel: admin.email,
     tenantSlug: tenant.slug,
-    metadata: { days: CONSULTANT_DAYS, expiresAt: user.access_expires_at, byPlatform: true },
+    metadata: { days: CONSULTANT_DAYS, expiresAt },
   });
-  const admin = await getClientAdmin(tenant, user.id);
-  const emailSent = await sendCredentials(
-    { tenant, organization: tenant.name },
-    admin,
-    credentials.temporaryPassword,
-    `/${tenant.slug}/login`,
-    "created",
-  );
-  res.status(201).json({ admin, credentials: { ...credentials, emailSent } });
+  res.status(201).json({ admin });
 });
 
 adminRouter.post("/tenants/:slug/admins/:id/renew-access", async (req, res) => {
   const { tenant, admin, auditTarget } = await clientAdminTarget(req);
   if (!admin.is_consultant) throw new HttpError(400, "Solo las cuentas de consultor externo tienen vencimiento");
-  await renewConsultant(tenant, admin.id);
-  const renewed = await getClientAdmin(tenant, admin.id);
-  await audit(req, { action: "user.consultant_renewed", ...auditTarget, metadata: { expiresAt: renewed.access_expires_at } });
-  res.json({ admin: renewed });
+  if (admin.external_consultant) {
+    const expiresAt = await grantConsultant(tenant, admin.id, req.actor!.email);
+    await audit(req, { action: "consultant.access_renewed", ...auditTarget, targetType: "consultant", metadata: { expiresAt } });
+  } else {
+    await renewConsultant(tenant, admin.id);
+    const renewed = await getClientAdmin(tenant, admin.id);
+    await audit(req, { action: "user.consultant_renewed", ...auditTarget, metadata: { expiresAt: renewed.access_expires_at } });
+  }
+  res.json({ admin: await getClientAdmin(tenant, admin.id) });
 });
 
 adminRouter.patch("/tenants/:slug/admins/:id", async (req, res) => {
   const { isActive } = activeSchema.parse(req.body);
   const { tenant, admin, auditTarget } = await clientAdminTarget(req);
+  // Consultor BeeHives: activar/desactivar es otorgar o revocar su acceso a la empresa.
+  if (admin.external_consultant) {
+    if (isActive) await grantConsultant(tenant, admin.id, req.actor!.email);
+    else await revokeConsultant(tenant, admin.id);
+    await audit(req, {
+      action: isActive ? "consultant.access_granted" : "consultant.access_revoked",
+      ...auditTarget,
+      targetType: "consultant",
+    });
+    return void res.json({ admin: await getClientAdmin(tenant, admin.id) });
+  }
   if (admin.is_active === isActive) return void res.json({ admin });
 
   if (!isActive && !admin.is_consultant && (await countActiveClientAdmins(tenant)) <= 1) {
@@ -404,6 +417,7 @@ adminRouter.patch("/tenants/:slug/admins/:id", async (req, res) => {
 
 adminRouter.post("/tenants/:slug/admins/:id/reset-password", async (req, res) => {
   const { tenant, admin, auditTarget } = await clientAdminTarget(req);
+  if (admin.external_consultant) throw new HttpError(409, EXTERNAL_ACCOUNT);
   const temporaryPassword = generateTemporaryPassword();
   await setPassword(tenantAccounts(tenant), admin.id, await hashPassword(temporaryPassword), true);
   await audit(req, { action: "client_admin.password_reset", ...auditTarget });
@@ -414,6 +428,7 @@ adminRouter.post("/tenants/:slug/admins/:id/reset-password", async (req, res) =>
 /** Para un client_admin que perdió su teléfono: en su próximo login configurará el 2FA de nuevo. */
 adminRouter.post("/tenants/:slug/admins/:id/reset-mfa", async (req, res) => {
   const { tenant, admin, auditTarget } = await clientAdminTarget(req);
+  if (admin.external_consultant) throw new HttpError(409, EXTERNAL_ACCOUNT);
   await resetMfa(tenantAccounts(tenant), admin.id);
   await audit(req, { action: "client_admin.mfa_reset", ...auditTarget });
   res.json({ ok: true });
@@ -470,5 +485,69 @@ adminRouter.post("/team/:id/reset-mfa", async (req, res) => {
   const { member, auditTarget } = await teamTarget(req);
   await resetMfa(globalAccounts, member.id);
   await audit(req, { action: "global_admin.mfa_reset", ...auditTarget });
+  res.json({ ok: true });
+});
+
+/* ------------------------------------------------------------------ Consultores BeeHives */
+
+/** Cuentas globales de consultor: una por persona, con acceso temporal a las empresas que se le otorguen. */
+async function consultantTarget(req: Request) {
+  const consultant = await getConsultant(uuid(req.params.id, "Consultor"));
+  const auditTarget = { targetType: "consultant" as const, targetId: consultant.id, targetLabel: consultant.email };
+  return { consultant, auditTarget };
+}
+
+adminRouter.get("/consultants", async (_req, res) => {
+  res.json({ consultants: await listConsultants() });
+});
+
+adminRouter.post("/consultants", async (req, res) => {
+  const { consultant, credentials } = await createConsultant(newAccountSchema.parse(req.body));
+  await audit(req, {
+    action: "consultant.created",
+    targetType: "consultant",
+    targetId: consultant.id,
+    targetLabel: consultant.email,
+  });
+  const emailSent = await sendCredentials(
+    { organization: "Consultores BeeHives" },
+    consultant,
+    credentials.temporaryPassword,
+    "/consultor/login",
+    "created",
+  );
+  res.status(201).json({ consultant, credentials: { ...credentials, emailSent } });
+});
+
+/** Desactivar corta de inmediato todas sus sesiones (portal y empresas); sus accesos se conservan. */
+adminRouter.patch("/consultants/:id", async (req, res) => {
+  const { isActive } = activeSchema.parse(req.body);
+  const { consultant, auditTarget } = await consultantTarget(req);
+  if (consultant.is_active !== isActive) {
+    await setAccountActive(consultantAccounts, consultant.id, isActive);
+    await audit(req, { action: isActive ? "consultant.reactivated" : "consultant.deactivated", ...auditTarget });
+  }
+  res.json({ consultant: await getConsultant(consultant.id) });
+});
+
+adminRouter.post("/consultants/:id/reset-password", async (req, res) => {
+  const { consultant, auditTarget } = await consultantTarget(req);
+  const temporaryPassword = generateTemporaryPassword();
+  await setPassword(consultantAccounts, consultant.id, await hashPassword(temporaryPassword), true);
+  await audit(req, { action: "consultant.password_reset", ...auditTarget });
+  const emailSent = await sendCredentials(
+    { organization: "Consultores BeeHives" },
+    consultant,
+    temporaryPassword,
+    "/consultor/login",
+    "reset",
+  );
+  res.json({ credentials: { email: consultant.email, temporaryPassword, emailSent } });
+});
+
+adminRouter.post("/consultants/:id/reset-mfa", async (req, res) => {
+  const { consultant, auditTarget } = await consultantTarget(req);
+  await resetMfa(consultantAccounts, consultant.id);
+  await audit(req, { action: "consultant.mfa_reset", ...auditTarget });
   res.json({ ok: true });
 });

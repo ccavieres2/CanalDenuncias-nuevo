@@ -114,6 +114,12 @@ export function ChannelLayout() {
     [slug],
   );
 
+  // Un consultor BeeHives vuelve a su portal (elige otra empresa) en vez de ir al login de la empresa.
+  const consultantLogout = useCallback(() => {
+    clearToken(tenantScope(slug));
+    navigate("/consultor", { replace: true });
+  }, [slug, navigate]);
+
   useEffect(() => {
     if (!token) return logout();
     api<{ user: ChannelUser; tenant: ChannelTenant; plan: TenantPlan }>(`/t/${slug}/auth/me`, { token })
@@ -140,7 +146,7 @@ export function ChannelLayout() {
     tenant: data.tenant,
     plan: data.plan,
     token,
-    logout,
+    logout: data.user.externalConsultant ? consultantLogout : logout,
     updateToken,
     apiBase: `/t/${slug}`,
     basePath: base,
@@ -164,7 +170,7 @@ export function ChannelLayout() {
       user={data.user}
       roleLabel={ROLES[data.user.activeRole].label}
       accountPath={`${base}/account`}
-      onLogout={logout}
+      onLogout={data.user.externalConsultant ? consultantLogout : logout}
       roleSwitch={{
         options: ROLE_ORDER.filter((r) => data.user.roles.includes(r)).map((r) => ({ value: r, label: ROLES[r].label })),
         active: data.user.activeRole,

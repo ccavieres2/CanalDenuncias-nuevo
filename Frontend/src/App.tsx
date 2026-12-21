@@ -8,6 +8,9 @@ import { MailPage } from "./pages/MailPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SystemPage } from "./pages/SystemPage";
 import { TeamPage } from "./pages/TeamPage";
+import { ConsultantsPage } from "./pages/ConsultantsPage";
+import { ConsultantHomePage } from "./pages/consultant/ConsultantHomePage";
+import { ConsultantLoginPage } from "./pages/consultant/ConsultantLoginPage";
 import { TenantCreatePage } from "./pages/TenantCreatePage";
 import { TenantDetailPage } from "./pages/TenantDetailPage";
 import { PlansPage } from "./pages/PlansPage";
@@ -57,6 +60,7 @@ function App() {
           <Route path="plans" element={<PlansPage />} />
           <Route path="usage" element={<UsagePage />} />
           <Route path="team" element={<TeamPage />} />
+          <Route path="consultants" element={<ConsultantsPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="system" element={<SystemPage />} />
           <Route path="mail" element={<MailPage />} />
@@ -64,6 +68,9 @@ function App() {
         </Route>
 
         {/* Panel de cada empresa, identificada por su slug. El menú depende del rol. */}
+        {/* Portal de consultores BeeHives (antes de /:slug para que «consultor» no se tome como empresa). */}
+        <Route path="/consultor/login" element={<ConsultantLoginPage />} />
+        <Route path="/consultor" element={<ConsultantHomePage />} />
         <Route path="/:slug/login" element={<TenantLoginPage />} />
         {/* Portal público del denunciante: sin sesión, cada empresa en su propia base */}
         <Route path="/:slug/denuncias" element={<PortalLayout />}>

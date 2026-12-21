@@ -36,6 +36,7 @@ import { formatDate, initials } from "../../lib/ui-helpers";
 
 type Pending =
   | { kind: "renew"; member: ChannelMember }
+  | { kind: "revoke"; member: ChannelMember }
   | { kind: "toggle"; member: ChannelMember }
   | { kind: "reset-password"; member: ChannelMember }
   | { kind: "reset-mfa"; member: ChannelMember };
@@ -48,13 +49,15 @@ const CONSULTANT_DAYS = 15;
 
 const expired = (m: ChannelMember) => !!m.access_expires_at && new Date(m.access_expires_at).getTime() <= Date.now();
 
+const consultantKind = (m: ChannelMember) => (m.external_consultant ? "Consultor BeeHives" : "Consultor externo");
+
 /** Etiqueta del consultor externo con su vencimiento. */
 function ConsultantBadge({ member }: { member: ChannelMember }) {
   if (!member.is_consultant) return null;
   return expired(member) ? (
-    <Badge {...EXPIRED} label="Consultor externo · acceso vencido" />
+    <Badge {...EXPIRED} label={`${consultantKind(member)} · sin acceso vigente`} />
   ) : (
-    <Badge {...CONSULTANT} label={`Consultor externo · vence el ${formatDate(member.access_expires_at)}`} />
+    <Badge {...CONSULTANT} label={`${consultantKind(member)} · vence el ${formatDate(member.access_expires_at)}`} />
   );
 }
 
@@ -135,6 +138,17 @@ export function ChannelUsersPage() {
     // Un consultor no actúa sobre administradores (el backend también lo impide).
     const locked = iAmConsultant && !self && m.roles.includes("client_admin");
     if (locked) return [];
+    // Consultor BeeHives: su cuenta la administra BeeHives; la empresa decide si sigue teniendo acceso.
+    if (m.external_consultant) {
+      if (self || iAmConsultant) return [];
+      return [
+        {
+          label: `${expired(m) ? "Devolver" : "Renovar"} acceso por ${CONSULTANT_DAYS} días`,
+          onSelect: () => setPending({ kind: "renew", member: m }),
+        },
+        { label: "Revocar acceso", onSelect: () => setPending({ kind: "revoke", member: m }), danger: true, hidden: expired(m) },
+      ];
+    }
     return [
       { label: "Editar roles, área y categorías", onSelect: () => setEditing(m), hidden: m.is_consultant },
       {
@@ -412,6 +426,26 @@ export function ChannelUsersPage() {
           <p>
             <strong className="text-gray-900">{pending.member.name}</strong> podrá seguir configurando el canal durante{" "}
             {CONSULTANT_DAYS} días más, contados desde hoy. Renuévalo solo si aún necesitas su ayuda.
+          </p>
+        </ConfirmModal>
+      )}
+
+      {pending?.kind === "revoke" && (
+        <ConfirmModal
+          title={`¿Revocar el acceso de ${pending.member.name}?`}
+          confirmLabel="Revocar acceso"
+          danger
+          onClose={() => setPending(null)}
+          onConfirm={async () => {
+            await api(`${apiBase}/console/users/${pending.member.id}`, { method: "PATCH", token, body: { isActive: false } });
+            setFlash(`${pending.member.name} ya no tiene acceso al canal.`);
+            setPending(null);
+            reload();
+          }}
+        >
+          <p>
+            Perderá el acceso de inmediato, incluso si tiene una sesión abierta. Puedes devolvérselo cuando vuelvas a
+            necesitar su asesoría.
           </p>
         </ConfirmModal>
       )}

@@ -56,6 +56,8 @@ export interface ChannelUser {
   /** Consultor externo: solo administra la configuración, por un plazo limitado. */
   is_consultant: boolean;
   access_expires_at: Date | null;
+  /** Consultor BeeHives (cuenta global); su acceso se otorga, renueva y revoca, no se edita aquí. */
+  external_consultant: boolean;
 }
 
 export interface Category {
@@ -112,7 +114,7 @@ export interface CaseRules {
 export const ALL_FRAMEWORKS: LegalFramework[] = ["ley_karin", "ley_20393", "ley_21719", "internal"];
 
 const USER_COLUMNS = `u.id, u.email, u.name, u.roles, u.area_id, a.name AS area, u.is_active, u.must_change_password,
-  u.is_consultant, u.access_expires_at,
+  u.is_consultant, u.access_expires_at, u.external_consultant,
   (u.totp_enabled_at IS NOT NULL) AS mfa_enabled, u.all_categories, u.created_at, u.last_login_at,
   COALESCE((SELECT array_agg(uc.category_id) FROM user_categories uc WHERE uc.user_id = u.id), '{}') AS category_ids`;
 const USER_FROM = "users u LEFT JOIN areas a ON a.id = u.area_id";

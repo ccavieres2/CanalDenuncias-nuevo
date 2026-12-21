@@ -51,9 +51,17 @@ export interface ClientAdmin extends ManagedAccount {
   /** Consultor externo: acceso temporal que vence en access_expires_at. */
   is_consultant: boolean;
   access_expires_at: string | null;
+  /** Consultor BeeHives (cuenta global): su acceso se renueva o revoca; la cuenta se administra en Consultores. */
+  external_consultant: boolean;
 }
 
 export type TeamMember = ManagedAccount;
+
+/** Consultor BeeHives: una cuenta para todas las empresas en que asesora. */
+export interface Consultant extends ManagedAccount {
+  /** Empresas activas con acceso vigente. */
+  active_grants: number;
+}
 
 /** Contraseña temporal entregada al crear o resetear una cuenta. Se muestra una sola vez. */
 export interface Credentials {

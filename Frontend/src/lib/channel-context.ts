@@ -25,6 +25,8 @@ export interface ChannelUser {
   mfaEnabledAt: string | null;
   recoveryCodesRemaining: number;
   passwordChangedAt: string;
+  /** Consultor BeeHives: su contraseña y 2FA se administran en el portal de consultores. */
+  externalConsultant: boolean;
 }
 
 export interface ChannelContext {

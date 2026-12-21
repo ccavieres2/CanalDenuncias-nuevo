@@ -21,6 +21,7 @@ const NAV: NavSection[] = [
     title: "Administración",
     items: [
       { to: "/admin/team", label: "Equipo BeeHives", icon: "navUsers" },
+      { to: "/admin/consultants", label: "Consultores", icon: "navUsers" },
       { to: "/admin/audit", label: "Auditoría", icon: "navAudit" },
       { to: "/admin/mail", label: "Correo saliente", icon: "navMail" },
       { to: "/admin/system", label: "Estado del sistema", icon: "server" },

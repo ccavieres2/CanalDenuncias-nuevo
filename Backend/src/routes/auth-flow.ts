@@ -18,14 +18,14 @@ import {
 import { beginTotpSetup, completeTotpSetup, regenerateRecoveryCodes, verifySecondFactor } from "../services/mfa.js";
 import { completePasswordReset, requestPasswordReset, verifyResetCode } from "../services/password-reset.js";
 import { passwordSchema } from "../services/passwords.js";
-import { clearSession, issueSession } from "../services/session-cookie.js";
+import { CONSULTANT_SESSION, clearSession, issueSession } from "../services/session-cookie.js";
 
 interface AuthScope {
   /** Roles que pueden usar este flujo (para las rutas que exigen sesión). */
   roles: readonly Role[];
   /** Base de datos y tabla donde están las cuentas de este ámbito. */
   store: (req: Request) => AccountStore;
-  /** "global" o el slug de la empresa; amarra el token intermedio a este ámbito. */
+  /** "global", CONSULTANT_SESSION o el slug de la empresa; amarra el token intermedio a este ámbito. */
   scope: (req: Request) => string;
   /** Nombre que aparece en los correos (la empresa o «Consola de administración»). */
   organization: (req: Request) => string;
@@ -95,7 +95,15 @@ const resetRequestLimiter = rateLimit({
  */
 export function authFlowRouter({ roles, store, scope, organization, loginPath, tenant }: AuthScope): Router {
   const router = Router({ mergeParams: true });
-  const tenantOf = (req: Request) => (scope(req) === "global" ? undefined : scope(req));
+  const tenantOf = (req: Request) => (scope(req) === "global" || scope(req) === CONSULTANT_SESSION ? undefined : scope(req));
+  /** Cookie de la sesión: la de la empresa, la del portal de consultores o la de la consola. */
+  const sessionOf = (req: Request) => (scope(req) === "global" ? undefined : scope(req));
+  /** El espejo de un consultor BeeHives administra su cuenta (contraseña, 2FA) en el portal de consultores. */
+  const ownAccountOnly = (account: { external_consultant: boolean }) => {
+    if (account.external_consultant) {
+      throw new HttpError(409, "Tu cuenta de consultor se administra en el portal de consultores (/consultor).");
+    }
+  };
   const resetContext = (req: Request) => ({
     store: store(req),
     tenant: tenant?.(req),
@@ -161,7 +169,7 @@ export function authFlowRouter({ roles, store, scope, organization, loginPath, t
     await accounts.pool.query(`UPDATE ${accounts.table} SET last_login_at = now() WHERE id = $1`, [account.id]);
     await audit(req, { action: "auth.login", actor: { ...actor, role }, tenantSlug: tenantOf(req), metadata: { method } });
     res.json({
-      token: issueSession(req, res, signAccessToken({ sub: account.id, role, tenant: tenantOf(req) }), tenantOf(req)),
+      token: issueSession(req, res, signAccessToken({ sub: account.id, role, tenant: tenantOf(req) }), sessionOf(req)),
       user: { id: account.id, name: account.name, email: account.email, role, roles: account.roles },
       mustChangePassword: account.must_change_password,
       recoveryCodes,
@@ -172,6 +180,7 @@ export function authFlowRouter({ roles, store, scope, organization, loginPath, t
     const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
     const accounts = store(req);
     const account = await findAccountById(accounts, req.auth!.sub);
+    ownAccountOnly(account);
 
     if (!(await verifyPassword(currentPassword, account.password_hash))) {
       throw new HttpError(400, "La contraseña actual no es correcta", "invalid_current_password");
@@ -184,7 +193,7 @@ export function authFlowRouter({ roles, store, scope, organization, loginPath, t
     await audit(req, { action: "auth.password_changed", tenantSlug: tenantOf(req) });
     // El cambio invalida las sesiones anteriores; se entrega una nueva para seguir trabajando.
     res.json({
-      token: issueSession(req, res, signAccessToken({ sub: account.id, role: req.actor!.role, tenant: tenantOf(req) }), tenantOf(req)),
+      token: issueSession(req, res, signAccessToken({ sub: account.id, role: req.actor!.role, tenant: tenantOf(req) }), sessionOf(req)),
     });
   });
 
@@ -205,13 +214,13 @@ export function authFlowRouter({ roles, store, scope, organization, loginPath, t
       });
     }
     res.json({
-      token: issueSession(req, res, signAccessToken({ sub: account.id, role: role as Role, tenant: tenantOf(req) }), tenantOf(req)),
+      token: issueSession(req, res, signAccessToken({ sub: account.id, role: role as Role, tenant: tenantOf(req) }), sessionOf(req)),
     });
   });
 
   // Cierra la sesión del navegador (borra la cookie). No exige sesión: salir siempre debe funcionar.
   router.post("/logout", (req, res) => {
-    clearSession(res, tenantOf(req));
+    clearSession(res, sessionOf(req));
     res.json({ ok: true });
   });
 
@@ -260,7 +269,9 @@ export function authFlowRouter({ roles, store, scope, organization, loginPath, t
   router.post("/recovery-codes", authLimiter, requireRole(roles), async (req, res) => {
     const { code } = codeSchema.parse(req.body);
     const accounts = store(req);
-    const recoveryCodes = await regenerateRecoveryCodes(accounts, await findAccountById(accounts, req.auth!.sub), code);
+    const account = await findAccountById(accounts, req.auth!.sub);
+    ownAccountOnly(account);
+    const recoveryCodes = await regenerateRecoveryCodes(accounts, account, code);
     await audit(req, { action: "auth.recovery_codes_regenerated", tenantSlug: tenantOf(req) });
     res.json({ recoveryCodes });
   });

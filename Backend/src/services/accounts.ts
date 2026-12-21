@@ -10,7 +10,9 @@ import type { Role } from "./auth.js";
  */
 export interface AccountStore {
   pool: pg.Pool;
-  table: "global_admins" | "users";
+  table: "global_admins" | "users" | "consultants";
+  /** Tabla de códigos de recuperación de contraseña de estas cuentas. */
+  resets: "password_resets" | "consultant_password_resets";
   /** Texto que la app de autenticación muestra junto a la cuenta. */
   issuer: string;
 }
@@ -31,6 +33,8 @@ export interface Account {
   recovery_codes: string[];
   /** Vencimiento del acceso (cuentas de consultor externo); null = sin vencimiento. */
   access_expires_at: Date | null;
+  /** Registro espejo de un consultor BeeHives en una empresa (no inicia sesión por la empresa). */
+  external_consultant: boolean;
 }
 
 /** ¿El acceso de la cuenta ya venció? */
@@ -41,19 +45,38 @@ export const issuerFor = (organization?: string) =>
   organization ? `${config.mfaIssuer} (${organization})` : config.mfaIssuer;
 
 /** Cuentas del equipo BeeHives (global_admin). */
-export const globalAccounts: AccountStore = { pool: globalPool, table: "global_admins", issuer: issuerFor("Admin") };
+export const globalAccounts: AccountStore = {
+  pool: globalPool,
+  table: "global_admins",
+  resets: "password_resets",
+  issuer: issuerFor("Admin"),
+};
 
-// global_admins no tiene columna de roles: su único rol es global_admin.
+/** Cuentas globales de los consultores BeeHives. */
+export const consultantAccounts: AccountStore = {
+  pool: globalPool,
+  table: "consultants",
+  resets: "consultant_password_resets",
+  issuer: issuerFor("Consultores"),
+};
+
+// global_admins y consultants no tienen columna de roles: tienen un único rol fijo.
 const accountColumns = (store: AccountStore) => `id, email, name, password_hash, is_active, must_change_password,
   password_changed_at, totp_secret, totp_enabled_at, totp_last_step, recovery_codes,
-  ${store.table === "users" ? "roles, last_role, access_expires_at" : "ARRAY['global_admin'] AS roles, NULL AS last_role, NULL::timestamptz AS access_expires_at"}`;
+  ${
+    store.table === "users"
+      ? "roles, last_role, access_expires_at, external_consultant"
+      : `ARRAY['${store.table === "consultants" ? "consultant" : "global_admin"}'] AS roles, NULL AS last_role,
+         NULL::timestamptz AS access_expires_at, false AS external_consultant`
+  }`;
 
 /** Cuenta activa por email (para el login). */
 export async function findAccountByEmail(store: AccountStore, email: string): Promise<Account | undefined> {
   const res = await store.pool.query<Account>(
-    // Una cuenta de consultor vencida no puede ingresar ni recuperar su contraseña.
+    // Una cuenta de consultor vencida no puede ingresar ni recuperar su contraseña. El espejo de un consultor
+    // BeeHives tampoco: entra solo desde el portal de consultores.
     `SELECT ${accountColumns(store)} FROM ${store.table} WHERE lower(email) = $1 AND is_active
-       ${store.table === "users" ? "AND (access_expires_at IS NULL OR access_expires_at > now())" : ""}`,
+       ${store.table === "users" ? "AND (access_expires_at IS NULL OR access_expires_at > now()) AND NOT external_consultant" : ""}`,
     [email],
   );
   return res.rows[0];

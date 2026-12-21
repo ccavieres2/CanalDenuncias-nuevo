@@ -66,6 +66,8 @@ tenantRouter.get("/auth/me", requireRole(TENANT_ROLES, { allowPendingPasswordCha
       mfaEnabledAt: account!.totp_enabled_at,
       recoveryCodesRemaining: account!.recovery_codes.length,
       passwordChangedAt: account!.password_changed_at,
+      // Consultor BeeHives: su cuenta (contraseña, 2FA) se administra en el portal de consultores.
+      externalConsultant: user.external_consultant,
     },
     tenant: { name: tenant.name, slug: tenant.slug, branding: await publicBranding(tenant) },
     // El panel oculta lo que el plan no incluye (el backend además lo rechaza).

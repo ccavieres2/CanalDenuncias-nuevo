@@ -25,6 +25,14 @@ export type AuditAction =
   | "plan.created"
   | "plan.updated"
   | "plan.deleted"
+  | "consultant.created"
+  | "consultant.deactivated"
+  | "consultant.reactivated"
+  | "consultant.password_reset"
+  | "consultant.mfa_reset"
+  | "consultant.access_granted"
+  | "consultant.access_renewed"
+  | "consultant.access_revoked"
   | "client_admin.created"
   | "client_admin.deactivated"
   | "client_admin.reactivated"
@@ -82,7 +90,7 @@ export type AuditAction =
 
 export interface AuditInput {
   action: AuditAction;
-  targetType?: "tenant" | "plan" | "client_admin" | "global_admin" | "user" | "category" | "settings" | "area" | "case";
+  targetType?: "tenant" | "plan" | "client_admin" | "global_admin" | "consultant" | "user" | "category" | "settings" | "area" | "case";
   targetId?: string;
   targetLabel?: string;
   tenantSlug?: string;

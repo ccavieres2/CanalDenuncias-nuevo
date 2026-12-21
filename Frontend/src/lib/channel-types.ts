@@ -17,6 +17,8 @@ export interface ChannelMember {
   /** Consultor externo: solo administra la configuración, con acceso que vence. */
   is_consultant: boolean;
   access_expires_at: string | null;
+  /** Consultor BeeHives: la empresa solo renueva o revoca su acceso; su cuenta la administra BeeHives. */
+  external_consultant: boolean;
 }
 
 export interface Category {

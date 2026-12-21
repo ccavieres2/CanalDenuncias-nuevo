@@ -38,6 +38,14 @@ export const AUDIT_ACTIONS: Record<string, { label: string; tone: AuditTone }> =
   "global_admin.reactivated": { label: "Reactivó a un miembro del equipo", tone: "success" },
   "global_admin.password_reset": { label: "Restableció la contraseña de un miembro", tone: "warning" },
   "global_admin.mfa_reset": { label: "Restableció el 2FA de un miembro", tone: "warning" },
+  "consultant.created": { label: "Creó un consultor BeeHives", tone: "success" },
+  "consultant.deactivated": { label: "Desactivó a un consultor BeeHives", tone: "warning" },
+  "consultant.reactivated": { label: "Reactivó a un consultor BeeHives", tone: "success" },
+  "consultant.password_reset": { label: "Restableció la contraseña de un consultor", tone: "warning" },
+  "consultant.mfa_reset": { label: "Restableció el 2FA de un consultor", tone: "warning" },
+  "consultant.access_granted": { label: "Dio acceso a un consultor BeeHives", tone: "warning" },
+  "consultant.access_renewed": { label: "Renovó el acceso de un consultor BeeHives", tone: "warning" },
+  "consultant.access_revoked": { label: "Revocó el acceso de un consultor BeeHives", tone: "warning" },
   "user.created": { label: "Creó un usuario", tone: "success" },
   "user.consultant_created": { label: "Creó un acceso de consultor externo", tone: "warning" },
   "user.consultant_renewed": { label: "Renovó el acceso de un consultor externo", tone: "warning" },
@@ -131,6 +139,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 export const ROLE_LABELS: Record<string, string> = {
   global_admin: "Equipo BeeHives",
+  consultant: "Consultor BeeHives",
   client_admin: "Administrador del canal",
   case_manager: "Gestor de denuncias",
   investigator: "Investigador",
@@ -156,6 +165,7 @@ export function auditDetail(event: AuditEvent): string | null {
   if (typeof m.role === "string") return `Rol: ${roleName(m.role)}`;
   if (Array.isArray(m.roles)) return `Roles: ${roleList(m.roles)}`;
   if (m.method === "recovery_code") return "Ingresó con un código de recuperación";
+  if (m.method === "consultant") return "Ingresó desde el portal de consultores";
   if (typeof m.initialAdmin === "string") return `Administrador inicial: ${m.initialAdmin}`;
   return null;
 }

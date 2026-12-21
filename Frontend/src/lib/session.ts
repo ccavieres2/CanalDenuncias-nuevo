@@ -5,14 +5,15 @@
  * La sesión real va en una cookie HttpOnly que pone el backend (el JavaScript no puede leerla, así que una falla
  * XSS no podría robarla). Aquí solo se guarda un marcador ("cookie") para saber que hay una sesión abierta.
  */
-export type SessionScope = { kind: "global" } | { kind: "tenant"; slug: string };
+export type SessionScope = { kind: "global" } | { kind: "consultant" } | { kind: "tenant"; slug: string };
 
 /** Valor que entrega el backend en lugar del token (coincide con SESSION_MARKER del backend). */
 export const SESSION_MARKER = "cookie";
 
 const keyFor = (scope: SessionScope) =>
-  scope.kind === "global" ? "cd.token.global" : `cd.token.tenant.${scope.slug}`;
-const apiFor = (scope: SessionScope) => (scope.kind === "global" ? "/api/admin" : `/api/t/${scope.slug}`);
+  scope.kind === "tenant" ? `cd.token.tenant.${scope.slug}` : `cd.token.${scope.kind}`;
+const apiFor = (scope: SessionScope) =>
+  scope.kind === "global" ? "/api/admin" : scope.kind === "consultant" ? "/api/consultant" : `/api/t/${scope.slug}`;
 
 export function getToken(scope: SessionScope): string | null {
   try {
@@ -48,4 +49,6 @@ export function clearToken(scope: SessionScope): void {
 }
 
 export const GLOBAL_SCOPE: SessionScope = { kind: "global" };
+/** Portal de consultores BeeHives. */
+export const CONSULTANT_SCOPE: SessionScope = { kind: "consultant" };
 export const tenantScope = (slug: string): SessionScope => ({ kind: "tenant", slug });

@@ -55,7 +55,7 @@ export async function requestPasswordReset(ctx: ResetContext, email: string): Pr
 
   const recent = await store.pool.query<{ last: Date | null; hour: string }>(
     `SELECT max(created_at) AS last, count(*) FILTER (WHERE created_at > now() - interval '1 hour') AS hour
-     FROM password_resets WHERE account_id = $1`,
+     FROM ${store.resets} WHERE account_id = $1`,
     [account.id],
   );
   const { last, hour } = recent.rows[0]!;
@@ -64,9 +64,9 @@ export async function requestPasswordReset(ctx: ResetContext, email: string): Pr
   const id = randomUUID();
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   // Un código nuevo anula los anteriores.
-  await store.pool.query("UPDATE password_resets SET used_at = now() WHERE account_id = $1 AND used_at IS NULL", [account.id]);
+  await store.pool.query(`UPDATE ${store.resets} SET used_at = now() WHERE account_id = $1 AND used_at IS NULL`, [account.id]);
   await store.pool.query(
-    `INSERT INTO password_resets (id, account_id, code_hash, expires_at)
+    `INSERT INTO ${store.resets} (id, account_id, code_hash, expires_at)
      VALUES ($1, $2, $3, now() + make_interval(mins => $4))`,
     [id, account.id, hashCode(id, code), CODE_TTL_MINUTES],
   );
@@ -99,7 +99,7 @@ export async function verifyResetCode(store: AccountStore, scope: string, email:
   const account = await findAccountByEmail(store, email);
   const res = account
     ? await store.pool.query<ResetRow>(
-        `SELECT id, code_hash, attempts FROM password_resets
+        `SELECT id, code_hash, attempts FROM ${store.resets}
          WHERE account_id = $1 AND used_at IS NULL AND expires_at > now()
          ORDER BY created_at DESC LIMIT 1`,
         [account.id],
@@ -112,7 +112,7 @@ export async function verifyResetCode(store: AccountStore, scope: string, email:
 
   if (!timingSafeEqual(given, Buffer.from(row.code_hash))) {
     const upd = await store.pool.query<{ attempts: number }>(
-      `UPDATE password_resets SET attempts = attempts + 1,
+      `UPDATE ${store.resets} SET attempts = attempts + 1,
          used_at = CASE WHEN attempts + 1 >= $2 THEN now() END
        WHERE id = $1 RETURNING attempts`,
       [row.id, MAX_ATTEMPTS],
@@ -123,7 +123,7 @@ export async function verifyResetCode(store: AccountStore, scope: string, email:
     throw INVALID();
   }
 
-  await store.pool.query("UPDATE password_resets SET verified_at = now() WHERE id = $1", [row.id]);
+  await store.pool.query(`UPDATE ${store.resets} SET verified_at = now() WHERE id = $1`, [row.id]);
   return { account, resetToken: signResetToken({ sub: account.id, rid: row.id, scope }) };
 }
 
@@ -139,7 +139,7 @@ export async function completePasswordReset(ctx: ResetContext, scope: string, re
   }
 
   const used = await store.pool.query(
-    `UPDATE password_resets SET used_at = now()
+    `UPDATE ${store.resets} SET used_at = now()
      WHERE id = $1 AND account_id = $2 AND verified_at IS NOT NULL AND used_at IS NULL AND expires_at > now()`,
     [payload.rid, account.id],
   );

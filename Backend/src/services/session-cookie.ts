@@ -6,6 +6,7 @@ import { HttpError } from "../errors.js";
  * Sesión del equipo en una cookie HttpOnly: el JavaScript de la página no puede leerla, así que ni una falla XSS
  * permitiría robar la sesión. Hay una cookie por ámbito y cada una solo viaja a su parte de la API:
  *   consola      → cd_admin        (Path=/api/admin)
+ *   consultores  → cd_consultant   (Path=/api/consultant)
  *   cada empresa → cd_t_<slug>     (Path=/api/t/<slug>)
  * SameSite=Strict + la verificación de origen (checkSameOrigin) evitan que otro sitio la use (CSRF).
  *
@@ -16,21 +17,37 @@ import { HttpError } from "../errors.js";
 /** Lo que recibe el navegador en lugar del token: solo indica que hay sesión (no es un secreto). */
 export const SESSION_MARKER = "cookie";
 
-const cookieFor = (tenantSlug?: string) =>
-  tenantSlug ? { name: `cd_t_${tenantSlug}`, path: `/api/t/${tenantSlug}` } : { name: "cd_admin", path: "/api/admin" };
+/**
+ * Ámbito de la sesión del portal de consultores. Va donde iría el slug de una empresa; un slug nunca lleva «@»,
+ * así que no puede confundirse con una empresa.
+ */
+export const CONSULTANT_SESSION = "@consultant";
+
+const cookieFor = (scope?: string) =>
+  scope === CONSULTANT_SESSION
+    ? { name: "cd_consultant", path: "/api/consultant" }
+    : scope
+      ? { name: `cd_t_${scope}`, path: `/api/t/${scope}` }
+      : { name: "cd_admin", path: "/api/admin" };
+
+/** Ámbito de la sesión de esta petición: la empresa, el portal de consultores o la consola. */
+const scopeOf = (req: Request) => req.tenant?.slug ?? (req.consultantPortal ? CONSULTANT_SESSION : undefined);
 
 const baseOptions = (path: string) => ({ httpOnly: true, sameSite: "strict" as const, secure: config.cookieSecure, path });
 
-/** Guarda la sesión en la cookie y devuelve lo que va en el campo `token` de la respuesta. */
-export function issueSession(req: Request, res: Response, token: string, tenantSlug?: string): string {
-  const { name, path } = cookieFor(tenantSlug);
+/**
+ * Guarda la sesión en la cookie y devuelve lo que va en el campo `token` de la respuesta. `scope`: slug de la
+ * empresa, CONSULTANT_SESSION o nada (consola).
+ */
+export function issueSession(req: Request, res: Response, token: string, scope?: string): string {
+  const { name, path } = cookieFor(scope);
   const exp = (JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString()) as { exp: number }).exp;
   res.cookie(name, token, { ...baseOptions(path), maxAge: Math.max(0, exp * 1000 - Date.now()) });
   return req.get("x-session-mode") === "bearer" ? token : SESSION_MARKER;
 }
 
-export function clearSession(res: Response, tenantSlug?: string) {
-  const { name, path } = cookieFor(tenantSlug);
+export function clearSession(res: Response, scope?: string) {
+  const { name, path } = cookieFor(scope);
   res.clearCookie(name, baseOptions(path));
 }
 
@@ -49,7 +66,7 @@ export function requestToken(req: Request): { token: string; via: "bearer" | "co
     const token = header.slice("Bearer ".length).trim();
     if (token && token !== SESSION_MARKER) return { token, via: "bearer" };
   }
-  const cookie = readCookie(req, cookieFor(req.tenant?.slug).name);
+  const cookie = readCookie(req, cookieFor(scopeOf(req)).name);
   return cookie ? { token: cookie, via: "cookie" } : null;
 }
 
