@@ -143,7 +143,7 @@ Aplica igual a la consola de la plataforma (global_admin) y al panel de cada emp
   nunca tiene otros roles ni área; no puede actuar sobre administradores ni otros consultores, ni crear o renovar
   consultores; las contraseñas temporales de quienes agregue o restablezca **no se le muestran** (solo van por correo
   a la persona). Sí puede configurar el SMTP de la empresa: por ahí viajan esas contraseñas, así que es un riesgo
-  aceptado (decisión de BeeHives) que se mitiga con la auditoría (`settings.updated` sobre «Correo saliente») y el
+  aceptado (decisión de BeeHives) que se mitiga con la auditoría (`mail.updated` y `mail.removed`, con servidor y remitente) y el
   vencimiento del acceso; la empresa debe revisar el SMTP al revocar a un consultor. No cuenta como
   administrador para la regla de «al menos un administrador activo» ni ocupa cupos del plan. Todo queda en la
   auditoría (`user.consultant_created`, `user.consultant_renewed`, `byConsultant` en los usuarios que crea).
