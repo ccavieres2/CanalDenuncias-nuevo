@@ -6,7 +6,7 @@ import { CASE_VIEW, type CaseRole } from "../lib/cases";
 import type { ChannelContext, ChannelTenant, ChannelUser } from "../lib/channel-context";
 import { type PlanFeature, type TenantPlan, planHas } from "../lib/plans";
 import { ROLES, ROLE_ORDER, type TenantRole } from "../lib/roles";
-import { clearToken, getToken, setToken, tenantScope } from "../lib/session";
+import { CONSULTANT_SCOPE, clearToken, getToken, setToken, tenantScope } from "../lib/session";
 import { AlertsBell } from "./AlertsBell";
 import { ConsoleShell, type NavSection } from "./ConsoleShell";
 import { FullPageSpinner } from "./ui";
@@ -114,10 +114,17 @@ export function ChannelLayout() {
     [slug],
   );
 
-  // Un consultor BeeHives vuelve a su portal (elige otra empresa) en vez de ir al login de la empresa.
-  const consultantLogout = useCallback(() => {
+  // Consultor BeeHives: «Cambiar de empresa» deja esta empresa y vuelve a su portal (sigue con sesión allí)…
+  const switchOrg = useCallback(() => {
     clearToken(tenantScope(slug));
     navigate("/consultor", { replace: true });
+  }, [slug, navigate]);
+
+  // …y «Cerrar sesión» cierra también la sesión del portal de consultores.
+  const consultantLogout = useCallback(() => {
+    clearToken(tenantScope(slug));
+    clearToken(CONSULTANT_SCOPE);
+    navigate("/consultor/login", { replace: true });
   }, [slug, navigate]);
 
   useEffect(() => {
@@ -171,6 +178,7 @@ export function ChannelLayout() {
       roleLabel={ROLES[data.user.activeRole].label}
       accountPath={`${base}/account`}
       onLogout={data.user.externalConsultant ? consultantLogout : logout}
+      onSwitchOrg={data.user.externalConsultant ? switchOrg : undefined}
       roleSwitch={{
         options: ROLE_ORDER.filter((r) => data.user.roles.includes(r)).map((r) => ({ value: r, label: ROLES[r].label })),
         active: data.user.activeRole,

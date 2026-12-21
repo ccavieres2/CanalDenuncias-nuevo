@@ -30,6 +30,8 @@ interface ShellProps {
   roleLabel: string;
   accountPath: string;
   onLogout: () => void;
+  /** Consultor BeeHives: vuelve a su portal para elegir otra empresa. */
+  onSwitchOrg?: () => void;
   roleSwitch?: RoleSwitch;
   /** Logo de la empresa (panel de cada empresa). */
   orgLogoUrl?: string | null;
@@ -55,6 +57,7 @@ export function ConsoleShell({
   roleLabel,
   accountPath,
   onLogout,
+  onSwitchOrg,
   roleSwitch,
   orgLogoUrl,
   style,
@@ -103,6 +106,7 @@ export function ConsoleShell({
       user={user}
       accountPath={accountPath}
       onLogout={onLogout}
+      onSwitchOrg={onSwitchOrg}
       onNavigate={onNavigate}
       orgLogoUrl={orgLogoUrl}
       poweredBy={poweredBy}
@@ -181,7 +185,7 @@ export function ConsoleShell({
           <span className="hidden flex-1 lg:block" />
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {headerActions}
-            <UserMenu user={user} roleLabel={roleLabel} accountPath={accountPath} onLogout={onLogout} roleSwitch={roleSwitch} />
+            <UserMenu user={user} roleLabel={roleLabel} accountPath={accountPath} onLogout={onLogout} onSwitchOrg={onSwitchOrg} roleSwitch={roleSwitch} />
           </div>
         </header>
 
@@ -203,6 +207,7 @@ function Sidebar({
   user,
   accountPath,
   onLogout,
+  onSwitchOrg,
   onNavigate,
   orgLogoUrl,
   poweredBy,
@@ -266,6 +271,20 @@ function Sidebar({
         ))}
       </nav>
 
+      {onSwitchOrg && (
+        <div className="border-t border-nav-line px-3 py-3">
+          <button
+            onClick={onSwitchOrg}
+            title={collapsed ? "Cambiar de empresa" : undefined}
+            aria-label={collapsed ? "Cambiar de empresa" : undefined}
+            className={`flex w-full items-center gap-3 rounded-lg py-2.5 ${collapsed ? "justify-center px-0" : "px-3"} text-sm font-semibold tracking-tight text-white transition hover:bg-nav-hover`}
+          >
+            <MenuIcon name="building" className="size-5 shrink-0" />
+            {!collapsed && <span className="truncate">Cambiar de empresa</span>}
+          </button>
+        </div>
+      )}
+
       {collapsed ? (
         <div className="flex justify-center border-t border-nav-line p-3">
           {poweredBy ? (
@@ -321,8 +340,9 @@ function UserMenu({
   roleLabel,
   accountPath,
   onLogout,
+  onSwitchOrg,
   roleSwitch,
-}: Pick<ShellProps, "user" | "roleLabel" | "accountPath" | "onLogout" | "roleSwitch">) {
+}: Pick<ShellProps, "user" | "roleLabel" | "accountPath" | "onLogout" | "onSwitchOrg" | "roleSwitch">) {
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
   const canSwitch = roleSwitch && roleSwitch.options.length > 1;
@@ -410,6 +430,18 @@ function UserMenu({
             <Icon name="settings" className="size-4 text-gray-400" />
             Mi cuenta
           </Link>
+          {onSwitchOrg && (
+            <button
+              onClick={() => {
+                setOpen(false);
+                onSwitchOrg();
+              }}
+              className="flex w-full items-center gap-2.5 border-t border-line-soft px-4 py-3 text-left text-sm text-gray-700 transition hover:bg-gray-50"
+            >
+              <Icon name="building" className="size-4 text-gray-400" />
+              Cambiar de empresa
+            </button>
+          )}
           <button
             onClick={onLogout}
             className="flex w-full items-center gap-2.5 border-t border-line-soft px-4 py-3 text-left text-sm text-gray-700 transition hover:bg-gray-50"
