@@ -142,7 +142,9 @@ Aplica igual a la consola de la plataforma (global_admin) y al panel de cada emp
   ni recuperar la contraseña, y `requireRole` corta la sesión abierta. Para que no pueda llegar a las denuncias:
   nunca tiene otros roles ni área; no puede actuar sobre administradores ni otros consultores, ni crear o renovar
   consultores; las contraseñas temporales de quienes agregue o restablezca **no se le muestran** (solo van por correo
-  a la persona), y no puede cambiar el SMTP de la empresa (por ahí viajan esas contraseñas). No cuenta como
+  a la persona). Sí puede configurar el SMTP de la empresa: por ahí viajan esas contraseñas, así que es un riesgo
+  aceptado (decisión de BeeHives) que se mitiga con la auditoría (`settings.updated` sobre «Correo saliente») y el
+  vencimiento del acceso; la empresa debe revisar el SMTP al revocar a un consultor. No cuenta como
   administrador para la regla de «al menos un administrador activo» ni ocupa cupos del plan. Todo queda en la
   auditoría (`user.consultant_created`, `user.consultant_renewed`, `byConsultant` en los usuarios que crea).
 - **Consultor BeeHives** (cuenta global): una cuenta por persona en `canal_global.consultants` (contraseña, 2FA y

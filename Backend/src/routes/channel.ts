@@ -51,11 +51,7 @@ channelRouter.use(requireRole("client_admin"));
 // Correo saliente propio de la empresa (opcional; si no tiene, usa el de la plataforma).
 // Configurar un SMTP propio exige el módulo en el plan. Quitarlo (DELETE) siempre se permite.
 channelRouter.use("/mail", async (req, _res, next) => {
-  // Un consultor externo no cambia el servidor de correo: por ahí viajan las contraseñas temporales del equipo, y
-  // con un servidor propio podría leerlas. Puede probar el que configure la empresa.
-  if ((req.method === "PUT" || req.method === "DELETE") && (await actingAsConsultant(req))) {
-    throw new HttpError(403, "El servidor de correo lo configura un administrador de la empresa, no un consultor externo", "forbidden");
-  }
+  // Los consultores también lo configuran (ayudan a dejar listo el canal); cada cambio queda en la auditoría.
   if (req.method === "PUT" || req.method === "POST") await requireFeature(req.tenant!, "custom_smtp");
   next();
 });
