@@ -277,7 +277,7 @@ function Sidebar({
             onClick={onSwitchOrg}
             title={collapsed ? "Cambiar de empresa" : undefined}
             aria-label={collapsed ? "Cambiar de empresa" : undefined}
-            className={`flex w-full items-center gap-3 rounded-lg py-2.5 ${collapsed ? "justify-center px-0" : "px-3"} text-sm font-semibold tracking-tight text-white transition hover:bg-nav-hover`}
+            className={`flex w-full cursor-pointer items-center gap-3 rounded-lg py-2.5 ${collapsed ? "justify-center px-0" : "px-3"} text-sm font-semibold tracking-tight text-white transition hover:bg-nav-hover`}
           >
             <MenuIcon name="building" className="size-5 shrink-0" />
             {!collapsed && <span className="truncate">Cambiar de empresa</span>}
@@ -436,7 +436,7 @@ function UserMenu({
                 setOpen(false);
                 onSwitchOrg();
               }}
-              className="flex w-full items-center gap-2.5 border-t border-line-soft px-4 py-3 text-left text-sm text-gray-700 transition hover:bg-gray-50"
+              className="flex w-full cursor-pointer items-center gap-2.5 border-t border-line-soft px-4 py-3 text-left text-sm text-gray-700 transition hover:bg-gray-50"
             >
               <Icon name="building" className="size-4 text-gray-400" />
               Cambiar de empresa
