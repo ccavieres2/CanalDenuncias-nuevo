@@ -138,7 +138,7 @@ export function ChannelBrandingPage() {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="primary"
-                    disabled={!valid || !readable}
+                    disabled={!valid}
                     loading={busy === "color"}
                     onClick={() => save("", "PUT", { primaryColor: color }, "color", "Color actualizado.")}
                   >
@@ -152,9 +152,9 @@ export function ChannelBrandingPage() {
                 </div>
               </div>
               {valid && !readable && (
-                <p className="mt-3 text-sm text-amber-700">
-                  Muy claro: el texto blanco tendría un contraste de {contrast.toFixed(1)}:1 y se necesita al menos 4,5:1. Elige un
-                  tono más oscuro.
+                <p className="mt-3 text-sm text-gray-500">
+                  Es un tono claro: en los botones y enlaces se usará una versión un poco más oscura para que el texto se lea.
+                  Los detalles y bordes llevan el color exacto.
                 </p>
               )}
               {!valid && <p className="mt-3 text-sm text-red-600">Usa el formato #RRGGBB.</p>}
@@ -163,7 +163,7 @@ export function ChannelBrandingPage() {
 
           <aside className="xl:sticky xl:top-24">
             <Panel title="Vista previa" description="Así se verá el portal de denuncias.">
-              <div className="overflow-hidden rounded-xl ring-1 ring-line" style={valid && readable ? brandStyle(color) : undefined}>
+              <div className="overflow-hidden rounded-xl ring-1 ring-line" style={valid ? brandStyle(color) : undefined}>
                 <div className="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
                   {branding.logoUrl && <img src={branding.logoUrl} alt="" className="h-8 w-auto max-w-[110px] object-contain" />}
                   <span className="min-w-0">

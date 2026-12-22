@@ -72,10 +72,7 @@ export function contrastWithWhite(hex: string): number {
 export async function setPrimaryColor(tenant: Tenant, color: string | null, userId: string): Promise<Branding> {
   if (color !== null) {
     if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new HttpError(400, "Color inválido: usa el formato #RRGGBB");
-    // Los botones llevan texto blanco: exigimos contraste AA (4,5:1) para que se lean.
-    if (contrastWithWhite(color) < 4.5) {
-      throw new HttpError(400, "Ese color es muy claro: el texto blanco de los botones no se leería. Elige un tono más oscuro.");
-    }
+    // Se acepta cualquier tono: si es claro, el frontend oscurece solo lo que lleva texto blanco (ver brandStyle).
   }
   const current = await getBranding(tenant);
   const next: Branding = { ...current, primaryColor: color?.toLowerCase() ?? null };

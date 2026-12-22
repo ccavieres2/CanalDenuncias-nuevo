@@ -402,7 +402,7 @@ a los titulares cuando corresponda. **Normativa interna**: acuse en 7 días y re
 ### Marca de cada empresa
 
 El administrador del canal define en **Marca** (`/{slug}/branding`) el logo (PNG, JPG o WebP de hasta 300 KB; se
-valida el tipo real del archivo) y el color principal (debe tener contraste AA con texto blanco). Se aplica solo a esa
+valida el tipo real del archivo) y el color principal (cualquier tono; si es claro, botones y enlaces usan una versión oscurecida que mantiene contraste AA con texto blanco). Se aplica solo a esa
 empresa: portal de denuncias, pantalla de ingreso y panel. Se guarda en la base de la empresa (`settings.branding`) y
 el logo se sirve en `/api/t/{slug}/public/logo`.
 
