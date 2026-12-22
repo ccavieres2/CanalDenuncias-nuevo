@@ -35,7 +35,7 @@ export function PrivacyNotice() {
       </summary>
       {/* Deber de información de la Ley 19.628 (modificada por la Ley 21.719): responsable, encargado,
         finalidad, base legal, datos, destinatarios, conservación y derechos. */}
-      <div className="space-y-2.5 border-t border-line-soft px-5 py-5 sm:px-8 text-justify text-sm leading-relaxed text-gray-600 hyphens-auto">
+      <div className="space-y-2.5 border-t border-line-soft px-5 py-5 sm:px-8 text-justify text-sm leading-relaxed text-gray-600">
         <p>
           Tus datos se tratan conforme a la Ley 19.628 sobre protección de la
           vida privada, modificada por la Ley 21.719.

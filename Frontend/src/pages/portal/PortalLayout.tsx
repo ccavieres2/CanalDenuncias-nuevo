@@ -44,18 +44,15 @@ export function PortalLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas" style={brandStyle(data.branding.primaryColor)}>
       <header className="border-t-4 border-b border-t-accent border-b-line bg-white">
-        <div className="mx-auto flex h-[72px] max-w-5xl items-center justify-between gap-4 px-4 sm:h-24 sm:px-6">
-          <Link to={basePath} className="flex min-w-0 items-center gap-4">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:h-[72px] sm:px-6">
+          <Link to={basePath} className="flex min-w-0 items-center gap-3">
             {data.branding.logoUrl && (
-              <img src={data.branding.logoUrl} alt="" className="h-11 w-auto max-w-[160px] shrink-0 object-contain sm:h-14 sm:max-w-[200px]" />
+              <img src={data.branding.logoUrl} alt="" className="h-9 w-auto max-w-[140px] shrink-0 object-contain sm:h-10" />
             )}
             {/* En celular, si hay logo, basta con él. */}
-            <span
-              className={`min-w-0 truncate text-xl font-semibold tracking-tight text-gray-900 sm:text-3xl ${
-                data.branding.logoUrl ? "hidden sm:block" : ""
-              }`}
-            >
-              {data.company}
+            <span className={`min-w-0 ${data.branding.logoUrl ? "hidden sm:block" : ""}`}>
+              <span className="block truncate text-base font-semibold tracking-tight text-gray-900 sm:text-lg">{data.company}</span>
+              <span className="block truncate text-xs text-gray-500 sm:text-sm">{data.portal.title}</span>
             </span>
           </Link>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-600/15 ring-inset">
