@@ -65,9 +65,15 @@ export function draftProblems(d: Draft): string[] {
   const closure = Number(d.closureDays);
   if (!d.ackDays || ack < 1 || ack > 30) out.push("Acuse de recibo: entre 1 y 30 días.");
   if (!d.closureDays || closure < 15 || closure > 365) out.push("Respuesta y cierre: entre 15 y 365 días.");
+  else if (ack >= closure) out.push("El acuse de recibo debe ser antes de la respuesta y cierre.");
+  const seen = new Set<string>();
   d.steps.forEach((s, i) => {
-    if (!s.title.trim()) out.push(`Paso de la empresa ${i + 1}: falta el nombre.`);
-    if (s.days !== "" && (Number(s.days) < 1 || Number(s.days) > 365)) out.push(`Paso de la empresa ${i + 1}: plazo entre 1 y 365 días.`);
+    const t = s.title.trim().toLowerCase();
+    if (!t) out.push(`Paso de la empresa ${i + 1}: falta el nombre.`);
+    else if (t.length < 3) out.push(`Paso de la empresa ${i + 1}: el nombre debe tener al menos 3 caracteres.`);
+    else if (seen.has(t)) out.push(`Paso de la empresa ${i + 1}: hay otro paso con este nombre.`);
+    seen.add(t);
+    if (s.days !== "" && Number(s.days) > 365) out.push(`Paso de la empresa ${i + 1}: plazo máximo 365 días.`);
   });
   return out;
 }
