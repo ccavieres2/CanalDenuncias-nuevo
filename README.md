@@ -454,7 +454,7 @@ Siguiendo ISO 37002 (el proceso lo define la organización) y la separación de 
 
 | Quién | Qué puede hacer |
 |---|---|
-| **client_admin** (Configuración del canal → **Flujo de denuncias** → «Editar flujo») | Editar las plantillas de Ley 20.393, Ley 21.719 y normativa interna: plazos de referencia (acuse y cierre, en días corridos o hábiles) y hasta 15 **pasos propios** (plazo, obligatorio u opcional, y si lo registra el gestor o el investigador). |
+| **client_admin** (Configuración del canal → **Flujo de denuncias** , edición en línea) | Editar sobre el mismo recorrido (tocar un plazo gris, «Agregar un paso de la empresa», subir/bajar y guardar desde la barra de cambios) las plantillas de Ley 20.393, Ley 21.719 y normativa interna: plazos de referencia (acuse y cierre, en días corridos o hábiles) y hasta 15 **pasos propios** (plazo, obligatorio u opcional, y si lo registra el gestor o el investigador). |
 | **Gestor de denuncias** (en cada caso) | **Agregar tareas** al caso (también en Ley Karin) y **extender plazos** que no son legales, siempre con motivo. |
 | **Investigador** | Registrar los pasos y tareas que le corresponden. |
 | **Auditor** | Ver con qué versión del flujo se gestionó cada caso y cada extensión con su motivo. |
