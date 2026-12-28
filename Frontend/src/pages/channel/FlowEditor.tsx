@@ -158,7 +158,7 @@ export function StepForm({
           checked={step.required}
           onChange={(v) => onChange({ required: v })}
           label="Obligatorio"
-          description="Si falta, el comité no puede aprobar el cierre (salvo que la denuncia se desestime)."
+          description="Hay que registrarlo antes de enviar la conclusión al comité (salvo que la denuncia se desestime)."
         />
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">

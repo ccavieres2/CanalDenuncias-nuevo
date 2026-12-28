@@ -142,7 +142,7 @@ function standardFlow(
       how: "En la ficha: «Registrar diligencia», «Medida de resguardo» y mensajes con el denunciante.",
     },
     ...(extra.investigation ?? []),
-    // Los pasos de la empresa se registran antes de la respuesta final (los obligatorios condicionan el cierre).
+    // Los pasos de la empresa se registran antes de la respuesta final (sin los obligatorios no se puede enviar la conclusión).
     ...cfg.steps.map((st, i) => companyStep(st, i)),
     { title: "", who: "manager", how: "", addSlot: true },
     {
