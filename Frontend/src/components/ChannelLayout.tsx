@@ -84,11 +84,11 @@ function adminNav(base: string, plan: TenantPlan, home: NavSection): NavSection[
         { to: `${base}/branding`, label: "Marca", icon: "navBrand", hidden: !planHas(plan, "branding") },
         { to: `${base}/mail`, label: "Correo saliente", icon: "navMail", hidden: !planHas(plan, "custom_smtp") },
         { to: `${base}/settings`, label: "Reglas de gestión", icon: "navRules" },
-        { to: `${base}/flow-settings`, label: "Flujos de gestión", icon: "navFlows", hidden: !planHas(plan, "custom_flows") },
+        // Un solo lugar: la guía del flujo, que el administrador edita ahí mismo (si su plan incluye los flujos).
+        { to: `${base}/flows`, label: "Flujo de denuncias", icon: "navCaseFlow" },
       ],
     },
     { title: "Control", items: [{ to: `${base}/audit`, label: "Auditoría", icon: "navAudit" }] },
-    { title: "Recursos", items: [{ to: `${base}/flows`, label: "Flujo de denuncias", icon: "navCaseFlow" }] },
   ];
 }
 

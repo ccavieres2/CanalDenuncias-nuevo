@@ -5,6 +5,8 @@ import { requireRole } from "../middleware/auth.js";
 import { getAlerts } from "../services/alerts.js";
 import { buildDtPackage } from "../services/case-dossier.js";
 import { audit, listAuditEvents } from "../services/audit.js";
+import { getFlowsOverview } from "../services/flows.js";
+import { hasFramework, planOf } from "../services/plans.js";
 import {
   CASE_ACTIONS,
   CASE_ROLES,
@@ -73,6 +75,16 @@ casesRouter.get("/messages", requireRole(["case_manager", "investigator"]), asyn
 });
 
 /** Política y reglas del canal, para consulta de quienes gestionan denuncias. */
+/** Flujo vigente de cada marco del plan (guía «Flujo de denuncias»): plazos de referencia y pasos de la empresa. */
+casesRouter.get("/flows", async (req, res) => {
+  const [plan, overview] = await Promise.all([planOf(req.tenant!), getFlowsOverview(req.tenant!)]);
+  res.json({
+    flows: overview.flows
+      .filter((f) => hasFramework(plan, f.framework))
+      .map((f) => ({ framework: f.framework, version: f.version, config: f.config })),
+  });
+});
+
 casesRouter.get("/resources", async (req, res) => {
   res.json(await getChannelResources(req.tenant!));
 });

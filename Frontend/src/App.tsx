@@ -26,7 +26,6 @@ import { ChannelAreasPage } from "./pages/channel/ChannelAreasPage";
 import { ChannelAuditPage } from "./pages/channel/ChannelAuditPage";
 import { ChannelBrandingPage } from "./pages/channel/ChannelBrandingPage";
 import { ChannelCategoriesPage } from "./pages/channel/ChannelCategoriesPage";
-import { ChannelFlowsPage } from "./pages/channel/ChannelFlowsPage";
 import { ChannelHomePage } from "./pages/channel/ChannelHomePage";
 import { ChannelMailPage } from "./pages/channel/ChannelMailPage";
 import { ChannelPortalPage } from "./pages/channel/ChannelPortalPage";
@@ -126,9 +125,8 @@ function App() {
               <Route path="mail" element={<ChannelMailPage />} />
             </Route>
             <Route path="settings" element={<ChannelSettingsPage />} />
-            <Route element={<RequirePlanFeature feature="custom_flows" />}>
-              <Route path="flow-settings" element={<ChannelFlowsPage />} />
-            </Route>
+            {/* Dirección antigua: el editor de flujos ahora vive en «Flujo de denuncias». */}
+            <Route path="flow-settings" element={<Navigate to="../flows" relative="path" replace />} />
             <Route path="audit" element={<ChannelAuditPage />} />
           </Route>
         </Route>

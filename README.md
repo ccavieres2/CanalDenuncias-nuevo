@@ -454,11 +454,13 @@ Siguiendo ISO 37002 (el proceso lo define la organización) y la separación de 
 
 | Quién | Qué puede hacer |
 |---|---|
-| **client_admin** (Configuración del canal → **Flujos de gestión**) | Editar las plantillas de Ley 20.393, Ley 21.719 y normativa interna: plazos de referencia (acuse y cierre, en días corridos o hábiles) y hasta 15 **pasos propios** (plazo, obligatorio u opcional, y si lo registra el gestor o el investigador). |
+| **client_admin** (Configuración del canal → **Flujo de denuncias** → «Editar flujo») | Editar las plantillas de Ley 20.393, Ley 21.719 y normativa interna: plazos de referencia (acuse y cierre, en días corridos o hábiles) y hasta 15 **pasos propios** (plazo, obligatorio u opcional, y si lo registra el gestor o el investigador). |
 | **Gestor de denuncias** (en cada caso) | **Agregar tareas** al caso (también en Ley Karin) y **extender plazos** que no son legales, siempre con motivo. |
 | **Investigador** | Registrar los pasos y tareas que le corresponden. |
 | **Auditor** | Ver con qué versión del flujo se gestionó cada caso y cada extensión con su motivo. |
 | **Ley Karin y plazos legales** | Nadie los edita. |
+
+Todos los roles ven en **Flujo de denuncias** el recorrido de cada ley con el flujo **vigente** de la empresa (plazos de referencia y pasos propios, marcados «Paso de la empresa»); el administrador lo edita en esa misma página.
 
 - Cada cambio crea una **versión nueva** (`flow_templates`) que aplica a las denuncias **nuevas**: cada denuncia guarda
   la versión con que partió (`cases.flow_template_id`; `NULL` = flujo recomendado). Al reclasificar, toma el flujo
