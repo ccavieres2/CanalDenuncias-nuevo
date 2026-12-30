@@ -108,14 +108,19 @@ export function ChannelSettingsPage() {
     setFlash(null);
     setSaving(true);
     try {
-      const res = await api<{ caseRules: CaseRules }>(`${apiBase}/console/settings/case-rules`, {
+      const res = await api<{ caseRules: CaseRules; updatedCases?: number }>(`${apiBase}/console/settings/case-rules`, {
         method: "PUT",
         token,
         body: { ...rules, conflictPlan: { ...rules.conflictPlan, externalContact: rules.conflictPlan.externalContact ?? "" } },
       });
       setRules(res.caseRules);
       setSaved(res.caseRules);
-      setFlash("Las reglas de gestión se guardaron.");
+      const n = res.updatedCases ?? 0;
+      setFlash(
+        n > 0
+          ? `Las reglas de gestión se guardaron. El cambio de chat o archivos se aplicó a ${n} ${n === 1 ? "denuncia abierta" : "denuncias abiertas"}.`
+          : "Las reglas de gestión se guardaron.",
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Error inesperado");
     } finally {
@@ -244,7 +249,7 @@ export function ChannelSettingsPage() {
 
             <Panel
               title="Chat con el denunciante"
-              description="Elige en qué tipos de denuncia el equipo y el denunciante pueden conversar desde el seguimiento. Aplica a las denuncias nuevas: las que ya existen mantienen la opción con que se recibieron."
+              description="Elige en qué tipos de denuncia el equipo y el denunciante pueden conversar desde el seguimiento. Aplica de inmediato, también a las denuncias abiertas: si lo desmarcas, el denunciante ya no puede escribir y la conversación anterior queda de solo lectura."
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 {planFrameworks.map((fw) => {
@@ -282,7 +287,7 @@ export function ChannelSettingsPage() {
             {planHas(plan, "evidence") && (
               <Panel
                 title="Archivos del denunciante"
-                description="Elige en qué tipos de denuncia el denunciante puede adjuntar fotos, documentos, audios o videos desde el seguimiento. Aplica a las denuncias nuevas."
+                description="Elige en qué tipos de denuncia el denunciante puede adjuntar fotos, documentos, audios o videos desde el seguimiento. Aplica de inmediato, también a las denuncias abiertas (los archivos ya recibidos se conservan)."
               >
                 <div className="grid gap-3 sm:grid-cols-2">
                   {planFrameworks.map((fw) => {

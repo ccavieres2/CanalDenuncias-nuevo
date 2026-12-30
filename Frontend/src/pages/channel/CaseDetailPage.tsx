@@ -493,6 +493,13 @@ export function CaseDetailPage() {
               }
               counter={data.messages.length}
             >
+              {!c.chatEnabled && (
+                <p className="mb-4 flex items-start gap-2 rounded-lg bg-gray-50 px-3.5 py-2.5 text-sm text-gray-600 ring-1 ring-gray-200/70 ring-inset">
+                  <Icon name="lock" className="mt-0.5 size-3.5 shrink-0 text-gray-400" />
+                  Chat desactivado para este tipo de denuncia: el denunciante no puede escribir y aquí no se pueden enviar
+                  mensajes. Los mensajes anteriores se conservan.
+                </p>
+              )}
               <MessageThread
                 empty={
                   canMessage

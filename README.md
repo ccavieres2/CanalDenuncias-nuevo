@@ -248,14 +248,15 @@ Menú de cada rol (las rutas de otro rol redirigen al inicio):
 - **Documentos del canal**: política publicada, reglas de gestión y guías (`GET /cases/resources`).
 - **Mensajes**: conversaciones con los denunciantes y mensajes sin leer (`GET /cases/messages`).
 - **Chat opcional por marco legal** (Reglas de gestión → *Chat con el denunciante*, `case_rules.chatFrameworks`): la
-  empresa elige en qué tipos de denuncia hay chat (por defecto, en todos). La opción se guarda en cada denuncia al
-  crearse (`cases.chat_enabled`, como el flujo), así que cambiarla no corta conversaciones en curso. Sin chat, el
+  empresa elige en qué tipos de denuncia hay chat (por defecto, en todos). La opción se guarda en cada denuncia
+  (`cases.chat_enabled`) y, al cambiarla, se aplica de inmediato a las denuncias **abiertas** de ese marco (los
+  mensajes anteriores quedan de solo lectura) y queda en el historial de cada una (`applyOptionsToOpenCases`). Sin chat, el
   denunciante ve el estado y los **avisos** del equipo (los que se envían al registrar hitos o el cierre), pero no
   puede escribir, y el gestor e investigador no tienen la acción «Escribir al denunciante». El portal ajusta sus
   textos para no prometer conversación.
 - **Archivos del denunciante opcionales por marco legal** (Reglas de gestión → *Archivos del denunciante*,
-  `case_rules.fileFrameworks`, solo si el plan incluye evidencias): igual que el chat, la opción se guarda en cada
-  denuncia al crearse (`cases.files_enabled`). Sin archivos, el seguimiento no ofrece adjuntar y la API rechaza la
+  `case_rules.fileFrameworks`, solo si el plan incluye evidencias): igual que el chat, se guarda en cada
+  denuncia (`cases.files_enabled`) y el cambio se aplica también a las abiertas. Sin archivos, el seguimiento no ofrece adjuntar y la API rechaza la
   subida; lo ya adjuntado se sigue listando.
 - **El gestor no puede asignarse a sí mismo como investigador**, en ninguna modalidad.
 - **Acceso para consultor externo** (Usuarios → *Acceso para consultor*): un administrador de la empresa da acceso

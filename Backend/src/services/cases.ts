@@ -1736,6 +1736,55 @@ async function stampOptions(
   }
 }
 
+/**
+ * Aplica a las denuncias abiertas un cambio en el chat o los archivos por tipo de denuncia: si el canal desmarca el
+ * chat de un marco, debe notarse también en las que están en curso. Los mensajes y archivos ya recibidos se
+ * conservan (quedan de solo lectura). Cada denuncia afectada deja el cambio en su historial.
+ */
+export async function applyOptionsToOpenCases(
+  tenant: Tenant,
+  rules: Pick<CaseRules, "chatFrameworks" | "fileFrameworks">,
+  actorLabel: string,
+): Promise<number> {
+  const pool = tenantPool(tenant);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const changed = await client.query<{ id: string; chat_enabled: boolean; files_enabled: boolean; old_chat: boolean; old_files: boolean }>(
+      `WITH target AS (
+         SELECT c.id, c.chat_enabled AS old_chat, c.files_enabled AS old_files,
+                cat.legal_framework = ANY($1::text[]) AS chat, cat.legal_framework = ANY($2::text[]) AS files
+           FROM cases c JOIN categories cat ON cat.id = c.category_id
+          WHERE c.status <> 'closed'
+          FOR UPDATE OF c
+       )
+       UPDATE cases c SET chat_enabled = t.chat, files_enabled = t.files
+         FROM target t
+        WHERE c.id = t.id AND (c.chat_enabled <> t.chat OR c.files_enabled <> t.files)
+       RETURNING c.id, c.chat_enabled, c.files_enabled, t.old_chat, t.old_files`,
+      [rules.chatFrameworks, rules.fileFrameworks],
+    );
+    for (const r of changed.rows) {
+      const parts: string[] = [];
+      if (r.chat_enabled !== r.old_chat) parts.push(r.chat_enabled ? "Chat con el denunciante activado" : "Chat con el denunciante desactivado");
+      if (r.files_enabled !== r.old_files) parts.push(r.files_enabled ? "Archivos del denunciante activados" : "Archivos del denunciante desactivados");
+      await client.query("INSERT INTO case_events (case_id, actor_label, action, detail) VALUES ($1, $2, $3, $4)", [
+        r.id,
+        actorLabel,
+        parts.join(" · "),
+        "Cambio en las reglas de gestión del canal",
+      ]);
+    }
+    await client.query("COMMIT");
+    return changed.rowCount ?? 0;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 /* ------------------------------------------------------------------ Portal del denunciante */
 
 export const REPORTER_RELATIONS = ["Trabajador(a)", "Ex trabajador(a)", "Proveedor o contratista", "Cliente", "Otro"] as const;

@@ -6,7 +6,7 @@ import { setAccountActive, setPassword } from "../services/accounts.js";
 import { type AuditInput, audit, listAuditEvents } from "../services/audit.js";
 import { TENANT_ROLES, hashPassword } from "../services/auth.js";
 import { brandingForAdmin, getBranding, setLogo, setPrimaryColor } from "../services/branding.js";
-import { clearDemoCases, countDemoCases, seedDemoCases } from "../services/cases.js";
+import { applyOptionsToOpenCases, clearDemoCases, countDemoCases, seedDemoCases } from "../services/cases.js";
 import {
   type ChannelMode,
   CONSULTANT_DAYS,
@@ -595,13 +595,15 @@ channelRouter.put("/settings/case-rules", async (req, res) => {
     throw new HttpError(400, "El suplente debe ser un usuario activo con un rol que gestione denuncias");
   }
   await saveSetting(req.tenant!, "case_rules", caseRules, req.actor!.id);
+  // El chat y los archivos también cambian en las denuncias abiertas: desmarcarlos tiene que notarse de inmediato.
+  const updatedCases = await applyOptionsToOpenCases(req.tenant!, caseRules, "Administración del canal");
   await auditFor(req, {
     action: "settings.updated",
     targetType: "settings",
     targetLabel: "Reglas de gestión",
-    metadata: caseRules,
+    metadata: { ...caseRules, updatedCases },
   });
-  res.json({ caseRules });
+  res.json({ caseRules, updatedCases });
 });
 
 /* ------------------------------------------------------------------ Auditoría */
