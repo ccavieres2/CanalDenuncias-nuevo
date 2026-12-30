@@ -250,6 +250,7 @@ export function PortalReportPage() {
   // Verificación invisible contra bots (sin terceros ni datos de la persona) y campo trampa.
   const antibot = useAntibot(apiBase);
   const [website, setWebsite] = useState("");
+  const [captcha, setCaptcha] = useState("");
   const [step, setStep] = useState(0);
   const [categoryId, setCategoryId] = useState("");
   const [subject, setSubject] = useState("");
@@ -397,6 +398,8 @@ export function PortalReportPage() {
     }
     if (s === 4 && !privacy)
       e.privacyAccepted = "Debes aceptar el aviso de privacidad";
+    if (s === 4 && captcha.trim().length !== 5)
+      e.captcha = "Escribe los 5 caracteres de la imagen";
     return e;
   }
 
@@ -421,18 +424,6 @@ export function PortalReportPage() {
     }
     setBusy(true);
     setError(null);
-    // Si la verificación venció (formulario abierto muchas horas), se pide otra y se reintenta una vez.
-    const post = async (retry: boolean): Promise<{ code: string; trackingKey: string; session: string }> => {
-      try {
-        return await submitReport(await antibot.solution());
-      } catch (err) {
-        if (retry && err instanceof ApiError && err.code === "antibot") {
-          await antibot.refresh();
-          return post(false);
-        }
-        throw err;
-      }
-    };
     const submitReport = (solution: AntibotSolution) =>
       api<{
         code: string;
@@ -441,7 +432,7 @@ export function PortalReportPage() {
       }>(`${apiBase}/reports`, {
         method: "POST",
         body: {
-          antibot: solution,
+          antibot: { ...solution, captcha: captcha.trim().toUpperCase() },
           website,
           categoryId,
           subject,
@@ -465,11 +456,17 @@ export function PortalReportPage() {
         },
       });
     try {
-      const res = await post(true);
+      const res = await submitReport(await antibot.solution());
       setResult(res);
       window.scrollTo({ top: 0 });
     } catch (err) {
-      if (err instanceof ApiError && err.fields) {
+      if (err instanceof ApiError && (err.code === "captcha" || err.code === "antibot")) {
+        // Código incorrecto o verificación vencida: imagen nueva (sin volver a esperar el tiempo mínimo).
+        void antibot.refresh();
+        setCaptcha("");
+        setFields({ captcha: err.code === "captcha" ? err.message : "La verificación venció. Escribe el código de la imagen nueva." });
+        revealFirstError();
+      } else if (err instanceof ApiError && err.fields) {
         // Vuelve al primer paso con errores.
         setFields(err.fields);
         const target = Math.min(...Object.keys(err.fields).map(stepOfField));
@@ -1238,7 +1235,20 @@ export function PortalReportPage() {
                 </span>
               </label>
               <FieldError error={fields.privacyAccepted} />
-              <AntibotBox status={antibot.status} onRetry={() => void antibot.refresh()} />
+              <AntibotBox
+                status={antibot.status}
+                image={antibot.image}
+                value={captcha}
+                error={fields.captcha}
+                onChange={(v) => {
+                  setCaptcha(v);
+                  if (fields.captcha) setFields({});
+                }}
+                onRefresh={() => {
+                  setCaptcha("");
+                  void antibot.refresh();
+                }}
+              />
             </>
           )}
         </div>
@@ -1384,52 +1394,71 @@ function ReportSent({
 }
 
 /**
- * Recuadro de verificación antibots (como un captcha, pero propio y sin terceros): muestra que el navegador está
- * comprobando que no es un programa automático. No pide hacer nada salvo reintentar si falló la conexión.
+ * Verificación antibots (como un captcha, pero propio y sin terceros): la persona escribe el código de la imagen y,
+ * en segundo plano, el navegador resuelve la prueba de trabajo.
  */
-function AntibotBox({ status, onRetry }: { status: AntibotStatus; onRetry: () => void }) {
+function AntibotBox({
+  status,
+  image,
+  value,
+  error,
+  onChange,
+  onRefresh,
+}: {
+  status: AntibotStatus;
+  image: string | null;
+  value: string;
+  error?: string;
+  onChange: (v: string) => void;
+  onRefresh: () => void;
+}) {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={`mt-4 flex items-center gap-3 rounded-xl px-4 py-3.5 ring-1 ring-inset ${
-        status === "ready" ? "bg-emerald-50/60 ring-emerald-600/20" : status === "error" ? "bg-red-50 ring-red-300" : "ring-line"
-      }`}
-    >
-      <span
-        className={`flex size-6 shrink-0 items-center justify-center rounded-md ${
-          status === "ready" ? "bg-emerald-600 text-white" : status === "error" ? "bg-red-600 text-white" : "ring-2 ring-gray-300 ring-inset"
-        }`}
-        aria-hidden
-      >
-        {status === "ready" ? (
-          <Icon name="check" className="size-4" />
-        ) : status === "error" ? (
-          <Icon name="error" className="size-4" />
-        ) : (
-          <span className="size-3.5 animate-spin rounded-full border-2 border-gray-300 border-t-[var(--color-highlight)]" />
-        )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-medium text-gray-900">
-          {status === "ready"
-            ? "Verificado: no eres un robot"
-            : status === "error"
-              ? "No se pudo verificar"
-              : "Verificando que no eres un robot…"}
-        </span>
-        <span className="block text-xs text-gray-500">
-          {status === "error"
-            ? "Revisa tu conexión e inténtalo de nuevo."
-            : "Verificación propia del canal: sin servicios externos, sin cookies y sin registrar tu IP."}
-        </span>
-      </span>
-      {status === "error" && (
-        <button type="button" onClick={onRetry} className="shrink-0 cursor-pointer text-sm font-semibold text-highlight-text hover:underline">
-          Reintentar
+    <div className={`mt-4 rounded-xl px-4 py-4 ring-1 ring-inset ${error ? "ring-red-300" : "ring-line"}`}>
+      <p className="flex items-center gap-2 text-[15px] font-medium text-gray-900">
+        <Icon name="shield" className="size-4 text-gray-400" />
+        Verificación: escribe el código de la imagen
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="flex h-[76px] w-[220px] max-w-full items-center justify-center overflow-hidden rounded-lg bg-gray-50 ring-1 ring-line ring-inset">
+          {image ? (
+            <img src={image} alt="Código de verificación: 5 caracteres deformados" className="h-full w-full select-none" draggable={false} />
+          ) : status === "error" ? (
+            <span className="px-3 text-center text-sm text-red-700">No se pudo cargar la imagen.</span>
+          ) : (
+            <span className="size-5 animate-spin rounded-full border-2 border-gray-300 border-t-[var(--color-highlight)]" aria-label="Cargando" />
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onRefresh}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-highlight-text hover:bg-gray-50"
+        >
+          <Icon name="refresh" className="size-4" />
+          {status === "error" ? "Reintentar" : "Otra imagen"}
         </button>
-      )}
-      <Icon name="shield" className="size-5 shrink-0 text-gray-300" />
+      </div>
+      <label className="mt-3 block">
+        <span className="sr-only">Código de la imagen</span>
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5))}
+          inputMode="text"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder="Escribe los 5 caracteres"
+          aria-invalid={!!error}
+          className={`block h-12 w-full max-w-[220px] rounded-lg border bg-white px-3.5 font-mono text-lg tracking-[0.3em] uppercase shadow-sm outline-none placeholder:font-sans placeholder:text-sm placeholder:tracking-normal placeholder:normal-case focus:ring-4 ${
+            error ? "border-red-400 focus:ring-red-100" : "border-gray-300 focus:border-highlight focus:ring-highlight/20"
+          }`}
+        />
+      </label>
+      <FieldError error={error} />
+      <p className="mt-2 text-xs text-gray-500">
+        {status === "ready" ? "Comprobación del navegador lista. " : status === "working" ? "Comprobando el navegador… " : ""}
+        Verificación propia del canal: sin servicios externos, sin cookies y sin registrar tu IP. Las mayúsculas y
+        minúsculas dan igual.
+      </p>
     </div>
   );
 }

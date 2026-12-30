@@ -92,8 +92,12 @@ const withSession = async (tenant: Request["tenant"], caseId: string) => ({
 
 // Desafío de la prueba de trabajo contra denuncias automáticas (services/antibot.ts). No guarda nada.
 const challengeLimiter = limiter(60, 15, "Demasiadas solicitudes. Espera unos minutos.");
-publicRouter.get("/challenge", challengeLimiter, (_req, res) => {
-  res.json(createChallenge());
+publicRouter.get("/challenge", challengeLimiter, (req, res) => {
+  // Al pedir otra imagen se conserva la hora (firmada) en que se abrió el formulario.
+  const keep = z
+    .object({ opened: z.coerce.number().int().positive(), openedSig: z.string().max(64) })
+    .safeParse(req.query);
+  res.json(createChallenge(keep.success ? keep.data : undefined));
 });
 
 publicRouter.post("/reports", submitLimiter, async (req, res) => {

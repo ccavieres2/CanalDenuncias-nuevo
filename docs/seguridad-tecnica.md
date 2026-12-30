@@ -185,8 +185,11 @@ Aplica igual a la consola de la plataforma (global_admin) y al panel de cada emp
 - Límites por conexión: 10 denuncias por hora y 40 intentos de seguimiento cada 15 minutos.
 - **Antibots sin terceros** (`services/antibot.ts`): prueba de trabajo SHA-256 propia (desafío firmado con HMAC
   derivado de `JWT_SECRET`, 500.000 de rango, de un solo uso, vigente 6 horas), tiempo mínimo de 8 segundos y campo
-  trampa con respuesta falsa. Sin cookies ni datos guardados; los desafíos usados viven en memoria del proceso. No se
-  usa Turnstile ni reCAPTCHA porque expondrían la IP y el navegador del denunciante a un tercero.
+  trampa con respuesta falsa, más un código en imagen propio (SVG con trazos deformados; respuesta solo como HMAC,
+  una imagen por intento). Sin cookies ni datos guardados; los desafíos usados viven en memoria del proceso. No se
+  usa Turnstile ni reCAPTCHA porque expondrían la IP y el navegador del denunciante a un tercero. Limitaciones: un OCR o
+  modelo de IA puede leer la imagen (por eso es una capa más, no la única) y no hay alternativa de audio para
+  personas ciegas; quien no pueda usarla puede denunciar por los otros medios publicados en el portal.
 
 **Ley Karin:** no admite denuncias anónimas (art. 11 del DS 21/2024): exige nombre, RUT (validado con dígito
 verificador) y correo.

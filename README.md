@@ -539,9 +539,12 @@ Una denuncia anónima no deja rastro de quién la hizo:
      computador). La solución viaja en `antibot` al enviar; cada una sirve una sola vez.
   2. *Tiempo mínimo*: si se envía antes de 8 segundos desde que se abrió, se rechaza (`too_fast`).
   3. *Campo trampa* (`website`), invisible para las personas: si viene lleno se responde como recibida, sin crear nada.
+  4. *Código en imagen* (`services/captcha-image.ts`): antes de «Enviar denuncia» la persona escribe 5 caracteres de
+     una imagen SVG dibujada por el servidor (letras como trazos deformados, sin texto legible en el código y sin
+     caracteres que se confundan). La respuesta solo viaja como HMAC con clave del servidor. Un código incorrecto
+     invalida esa imagen y muestra otra; «Otra imagen» conserva la hora de apertura, así no se vuelve a esperar.
 
-  Antes de «Enviar denuncia» se muestra un recuadro «Verificando que no eres un robot…» → «Verificado» (o
-  «Reintentar» si falló la conexión). No se guarda nada en la base ni se usan cookies: solo los desafíos ya usados quedan en memoria hasta vencer
+  No se guarda nada en la base ni se usan cookies: solo los desafíos ya usados quedan en memoria hasta vencer
   (6 horas). Si el desafío venció, el portal pide otro y reintenta solo. No aplica a las denuncias que registra el
   gestor desde el panel.
 - **Registros del servidor**: el backend no registra solicitudes.
