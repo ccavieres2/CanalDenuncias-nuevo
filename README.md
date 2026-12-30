@@ -532,6 +532,17 @@ Una denuncia anónima no deja rastro de quién la hizo:
   `Referrer-Policy: no-referrer`; la página declara `<meta name="referrer" content="no-referrer">`.
 - **Límite de intentos**: usa una huella HMAC de la IP con una clave aleatoria que solo existe en memoria y cambia en
   cada reinicio; nunca se escribe la IP.
+- **Protección contra bots sin terceros** (`services/antibot.ts`, `lib/antibot.ts`): en vez de captcha (Turnstile o
+  reCAPTCHA exponen la IP y el navegador a Cloudflare o Google), el formulario de denuncia usa tres capas propias:
+  1. *Prueba de trabajo* estilo ALTCHA: al abrir el formulario se pide `GET /public/challenge` (desafío firmado con
+     HMAC) y un Web Worker busca el número que lo resuelve mientras la persona escribe (≈ 1,5 s en el peor caso en un
+     computador). La solución viaja en `antibot` al enviar; cada una sirve una sola vez.
+  2. *Tiempo mínimo*: si se envía antes de 8 segundos desde que se abrió, se rechaza (`too_fast`).
+  3. *Campo trampa* (`website`), invisible para las personas: si viene lleno se responde como recibida, sin crear nada.
+
+  No se guarda nada en la base ni se usan cookies: solo los desafíos ya usados quedan en memoria hasta vencer
+  (6 horas). Si el desafío venció, el portal pide otro y reintenta solo. No aplica a las denuncias que registra el
+  gestor desde el panel.
 - **Registros del servidor**: el backend no registra solicitudes.
 
 **En producción (AWS)**, desactivar o anonimizar los registros de acceso de la infraestructura para el portal

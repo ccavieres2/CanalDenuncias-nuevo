@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { Alert, Button, Field, Icon, Select } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
 import { usePortal } from "../../lib/portal";
+import { type AntibotSolution, useAntibot } from "../../lib/antibot";
 import { formatOccurred, todayIso } from "../../lib/ui-helpers";
 import { AuthenticatorSetup } from "./AuthenticatorSetup";
 import { formatRut, isValidRut } from "../../lib/rut";
@@ -246,6 +247,9 @@ function SummaryRow({
 /** Formulario público para hacer una denuncia, paso a paso. */
 export function PortalReportPage() {
   const { apiBase, basePath, data } = usePortal();
+  // Verificación invisible contra bots (sin terceros ni datos de la persona) y campo trampa.
+  const antibot = useAntibot(apiBase);
+  const [website, setWebsite] = useState("");
   const [step, setStep] = useState(0);
   const [categoryId, setCategoryId] = useState("");
   const [subject, setSubject] = useState("");
@@ -417,14 +421,28 @@ export function PortalReportPage() {
     }
     setBusy(true);
     setError(null);
-    try {
-      const res = await api<{
+    // Si la verificación venció (formulario abierto muchas horas), se pide otra y se reintenta una vez.
+    const post = async (retry: boolean): Promise<{ code: string; trackingKey: string; session: string }> => {
+      try {
+        return await submitReport(await antibot.solution());
+      } catch (err) {
+        if (retry && err instanceof ApiError && err.code === "antibot") {
+          await antibot.refresh();
+          return post(false);
+        }
+        throw err;
+      }
+    };
+    const submitReport = (solution: AntibotSolution) =>
+      api<{
         code: string;
         trackingKey: string;
         session: string;
       }>(`${apiBase}/reports`, {
         method: "POST",
         body: {
+          antibot: solution,
+          website,
           categoryId,
           subject,
           description,
@@ -446,6 +464,8 @@ export function PortalReportPage() {
           privacyAccepted: privacy,
         },
       });
+    try {
+      const res = await post(true);
       setResult(res);
       window.scrollTo({ top: 0 });
     } catch (err) {
@@ -484,6 +504,13 @@ export function PortalReportPage() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="mx-auto max-w-2xl">
+      {/* Campo trampa: invisible para las personas (y para lectores de pantalla); solo lo llenan los bots. */}
+      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        <label>
+          Sitio web
+          <input type="text" name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+        </label>
+      </div>
       {/* Progreso */}
       <div className="mb-6 sm:mb-8">
         <div className="flex items-center justify-between gap-4">

@@ -1,11 +1,13 @@
 import express, { type Request, Router } from "express";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
 import { publicBranding, readLogo } from "../services/branding.js";
 import { signReporterToken, verifyReporterToken } from "../services/auth.js";
 import { addReporterFile } from "../services/case-files.js";
+import { createChallenge, releaseSolution, verifySolution } from "../services/antibot.js";
+import { base32Encode } from "../services/totp.js";
 import {
   addReporterMessage,
   authenticateByAuthenticator,
@@ -88,10 +90,33 @@ const withSession = async (tenant: Request["tenant"], caseId: string) => ({
   session: signReporterToken(caseId, tenant!.slug),
 });
 
+// Desafío de la prueba de trabajo contra denuncias automáticas (services/antibot.ts). No guarda nada.
+const challengeLimiter = limiter(60, 15, "Demasiadas solicitudes. Espera unos minutos.");
+publicRouter.get("/challenge", challengeLimiter, (_req, res) => {
+  res.json(createChallenge());
+});
+
 publicRouter.post("/reports", submitLimiter, async (req, res) => {
-  const { id, code, trackingKey } = await submitReport(req.tenant!, req.body);
-  // La sesión permite asociar la app de autenticación de inmediato, sin volver a escribir la clave.
-  res.status(201).json({ code, trackingKey, session: signReporterToken(id, req.tenant!.slug) });
+  const { antibot, website, ...report } = (req.body ?? {}) as Record<string, unknown>;
+  // Campo trampa: una persona nunca lo ve. Al bot se le responde como si se hubiera recibido, para que no ajuste.
+  if (typeof website === "string" && website.trim()) {
+    const year = new Date().getFullYear();
+    res.status(201).json({
+      code: `DEN-${year}-${String(randomInt(1000, 10000))}`,
+      trackingKey: base32Encode(randomBytes(10)).match(/.{4}/g)!.join("-"),
+      session: signReporterToken(randomUUID(), req.tenant!.slug),
+    });
+    return;
+  }
+  verifySolution(antibot);
+  try {
+    const { id, code, trackingKey } = await submitReport(req.tenant!, report);
+    // La sesión permite asociar la app de autenticación de inmediato, sin volver a escribir la clave.
+    res.status(201).json({ code, trackingKey, session: signReporterToken(id, req.tenant!.slug) });
+  } catch (err) {
+    releaseSolution(antibot);
+    throw err;
+  }
 });
 
 /**

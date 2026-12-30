@@ -183,6 +183,10 @@ Aplica igual a la consola de la plataforma (global_admin) y al panel de cada emp
   5 intentos fallidos. Secreto cifrado con AES-256-GCM.
 - La sesión de seguimiento dura 30 minutos y solo da acceso a esa denuncia.
 - Límites por conexión: 10 denuncias por hora y 40 intentos de seguimiento cada 15 minutos.
+- **Antibots sin terceros** (`services/antibot.ts`): prueba de trabajo SHA-256 propia (desafío firmado con HMAC
+  derivado de `JWT_SECRET`, 500.000 de rango, de un solo uso, vigente 6 horas), tiempo mínimo de 8 segundos y campo
+  trampa con respuesta falsa. Sin cookies ni datos guardados; los desafíos usados viven en memoria del proceso. No se
+  usa Turnstile ni reCAPTCHA porque expondrían la IP y el navegador del denunciante a un tercero.
 
 **Ley Karin:** no admite denuncias anónimas (art. 11 del DS 21/2024): exige nombre, RUT (validado con dígito
 verificador) y correo.
@@ -335,7 +339,9 @@ Pruebas automatizadas (API y navegador real) ejecutadas sobre empresas temporale
    1 de diciembre de 2026).
 
 **A futuro**
-4. **Límite de intentos compartido** (por ejemplo, Redis): hoy vive en la memoria de cada instancia del backend.
+4. **Límite de intentos compartido** (por ejemplo, Redis): hoy vive en la memoria de cada instancia del backend. Lo
+   mismo vale para los desafíos antibot ya usados: con varias instancias, una solución podría reutilizarse una vez
+   por instancia.
 5. **Evidencias adjuntas** (implementadas, con metadatos eliminados en denuncias anónimas; ver sección 7): falta
    analizarlas con antivirus (por ejemplo, ClamAV o Amazon GuardDuty Malware Protection for S3).
 6. **Pruebas automáticas en el repositorio** y escaneo de dependencias (`npm audit`, Dependabot) en CI.
