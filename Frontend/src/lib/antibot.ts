@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { solvePow } from "./sha256";
 
@@ -44,19 +44,31 @@ async function fetchAndSolve(apiBase: string): Promise<AntibotSolution> {
  * Verificación invisible contra denuncias automáticas: al abrir el formulario se pide un desafío y el navegador lo
  * resuelve mientras la persona escribe. Sin terceros, cookies ni datos de la persona.
  */
+export type AntibotStatus = "working" | "ready" | "error";
+
 export function useAntibot(apiBase: string) {
   const pending = useRef<Promise<AntibotSolution> | null>(null);
+  const [status, setStatus] = useState<AntibotStatus>("working");
 
-  const refresh = useCallback(() => {
+  // Pide y resuelve un desafío; el estado se actualiza al terminar (lo muestra el recuadro de verificación).
+  const start = useCallback(() => {
     const p = fetchAndSolve(apiBase);
-    p.catch(() => {}); // el error se informa al enviar
     pending.current = p;
+    p.then(
+      () => pending.current === p && setStatus("ready"),
+      () => pending.current === p && setStatus("error"),
+    );
     return p;
   }, [apiBase]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    start();
+  }, [start]);
+
+  const refresh = useCallback(() => {
+    setStatus("working");
+    return start();
+  }, [start]);
 
   /** La solución lista (espera si todavía se está calculando; reintenta si falló la descarga). */
   const solution = useCallback(async () => {
@@ -67,5 +79,5 @@ export function useAntibot(apiBase: string) {
     }
   }, [refresh]);
 
-  return { solution, refresh };
+  return { status, solution, refresh };
 }

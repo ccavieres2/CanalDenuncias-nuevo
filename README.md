@@ -540,7 +540,8 @@ Una denuncia anónima no deja rastro de quién la hizo:
   2. *Tiempo mínimo*: si se envía antes de 8 segundos desde que se abrió, se rechaza (`too_fast`).
   3. *Campo trampa* (`website`), invisible para las personas: si viene lleno se responde como recibida, sin crear nada.
 
-  No se guarda nada en la base ni se usan cookies: solo los desafíos ya usados quedan en memoria hasta vencer
+  Antes de «Enviar denuncia» se muestra un recuadro «Verificando que no eres un robot…» → «Verificado» (o
+  «Reintentar» si falló la conexión). No se guarda nada en la base ni se usan cookies: solo los desafíos ya usados quedan en memoria hasta vencer
   (6 horas). Si el desafío venció, el portal pide otro y reintenta solo. No aplica a las denuncias que registra el
   gestor desde el panel.
 - **Registros del servidor**: el backend no registra solicitudes.

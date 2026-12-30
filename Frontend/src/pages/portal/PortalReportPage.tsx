@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { Alert, Button, Field, Icon, Select } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
 import { usePortal } from "../../lib/portal";
-import { type AntibotSolution, useAntibot } from "../../lib/antibot";
+import { type AntibotSolution, type AntibotStatus, useAntibot } from "../../lib/antibot";
 import { formatOccurred, todayIso } from "../../lib/ui-helpers";
 import { AuthenticatorSetup } from "./AuthenticatorSetup";
 import { formatRut, isValidRut } from "../../lib/rut";
@@ -1238,6 +1238,7 @@ export function PortalReportPage() {
                 </span>
               </label>
               <FieldError error={fields.privacyAccepted} />
+              <AntibotBox status={antibot.status} onRetry={() => void antibot.refresh()} />
             </>
           )}
         </div>
@@ -1378,6 +1379,57 @@ function ReportSent({
           <Icon name="chevron" className="size-3.5" />
         </Link>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Recuadro de verificación antibots (como un captcha, pero propio y sin terceros): muestra que el navegador está
+ * comprobando que no es un programa automático. No pide hacer nada salvo reintentar si falló la conexión.
+ */
+function AntibotBox({ status, onRetry }: { status: AntibotStatus; onRetry: () => void }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`mt-4 flex items-center gap-3 rounded-xl px-4 py-3.5 ring-1 ring-inset ${
+        status === "ready" ? "bg-emerald-50/60 ring-emerald-600/20" : status === "error" ? "bg-red-50 ring-red-300" : "ring-line"
+      }`}
+    >
+      <span
+        className={`flex size-6 shrink-0 items-center justify-center rounded-md ${
+          status === "ready" ? "bg-emerald-600 text-white" : status === "error" ? "bg-red-600 text-white" : "ring-2 ring-gray-300 ring-inset"
+        }`}
+        aria-hidden
+      >
+        {status === "ready" ? (
+          <Icon name="check" className="size-4" />
+        ) : status === "error" ? (
+          <Icon name="error" className="size-4" />
+        ) : (
+          <span className="size-3.5 animate-spin rounded-full border-2 border-gray-300 border-t-[var(--color-highlight)]" />
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium text-gray-900">
+          {status === "ready"
+            ? "Verificado: no eres un robot"
+            : status === "error"
+              ? "No se pudo verificar"
+              : "Verificando que no eres un robot…"}
+        </span>
+        <span className="block text-xs text-gray-500">
+          {status === "error"
+            ? "Revisa tu conexión e inténtalo de nuevo."
+            : "Verificación propia del canal: sin servicios externos, sin cookies y sin registrar tu IP."}
+        </span>
+      </span>
+      {status === "error" && (
+        <button type="button" onClick={onRetry} className="shrink-0 cursor-pointer text-sm font-semibold text-highlight-text hover:underline">
+          Reintentar
+        </button>
+      )}
+      <Icon name="shield" className="size-5 shrink-0 text-gray-300" />
     </div>
   );
 }
